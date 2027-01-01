@@ -12,11 +12,15 @@ import type { TestImpactResponse } from '../types/testImpact';
 import { TopBar } from './TopBar';
 import { ExplorerPanel } from './ExplorerPanel';
 import { GraphCanvas } from './GraphCanvas';
-import { InspectorPanel } from './InspectorPanel';
+import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 
 const ALL_NODE_TYPES: GraphNodeType[] = ['Module', 'Class', 'Function', 'Method'];
 
 export function AppShell() {
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('overview');
+
   const [repoPath, setRepoPath] = useState('');
   const [scanResult, setScanResult] = useState<RepositoryScanResponse | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
@@ -76,6 +80,7 @@ export function AppShell() {
       const result = await scanRepository(trimmed);
       setScanResult(result);
       setSelectedFilePath(result.files[0]?.relative_path ?? null);
+      setInspectorTab('overview');
     } catch (err) {
       setScanResult(null);
       setSelectedFilePath(null);
@@ -129,6 +134,7 @@ export function AppShell() {
       setSelectedEdgeId(null);
       setSelectedTestId(null);
       setFocusMode(false);
+      setInspectorTab('impact');
     } catch (err) {
       setImpactResult(null);
       setImpactError(
@@ -167,6 +173,7 @@ export function AppShell() {
       setSelectedEdgeId(null);
       setSelectedTestId(null);
       setFocusMode(false);
+      setInspectorTab('tests');
     } catch (err) {
       setTestImpactResult(null);
       setTestImpactError(
@@ -200,6 +207,7 @@ export function AppShell() {
           }
         }
       }
+      setInspectorTab('overview');
     },
     [graphResult, scanResult],
   );
@@ -213,12 +221,29 @@ export function AppShell() {
     }
   }, []);
 
+  const handleSelectAffectedNode = useCallback((nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    setSelectedEdgeId(null);
+    setSelectedTestId(null);
+    setInspectorTab('impact');
+    setRightCollapsed(false);
+  }, []);
+
+  const handleSelectGapNode = useCallback((nodeId: string) => {
+    setSelectedNodeId(nodeId);
+    setSelectedEdgeId(null);
+    setSelectedTestId(null);
+    setInspectorTab('tests');
+    setRightCollapsed(false);
+  }, []);
+
   const handleSelectEdge = useCallback((edgeId: string | null) => {
     setSelectedEdgeId(edgeId);
     if (edgeId) {
       setSelectedNodeId(null);
       setSelectedTestId(null);
       setFocusMode(false);
+      setInspectorTab('dependencies');
     }
   }, []);
 
@@ -226,6 +251,8 @@ export function AppShell() {
     setSelectedTestId(testId);
     if (testId) {
       setSelectedEdgeId(null);
+      setInspectorTab('tests');
+      setRightCollapsed(false);
     }
   }, []);
 
@@ -266,11 +293,27 @@ export function AppShell() {
   const selectedFile: PythonFileMetadata | null =
     scanResult?.files.find((file) => file.relative_path === selectedFilePath) ?? null;
 
+  const workspaceClassName = [
+    'cs-workspace',
+    leftCollapsed ? 'cs-workspace--left-collapsed' : '',
+    rightCollapsed ? 'cs-workspace--right-collapsed' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
   return (
     <div className="cs-shell">
-      <TopBar repositoryName={scanResult?.summary.repository_name ?? null} />
-      <main className="cs-workspace">
+      <TopBar
+        repositoryName={scanResult?.summary.repository_name ?? null}
+        leftCollapsed={leftCollapsed}
+        rightCollapsed={rightCollapsed}
+        onToggleLeft={() => setLeftCollapsed((prev) => !prev)}
+        onToggleRight={() => setRightCollapsed((prev) => !prev)}
+      />
+      <main className={workspaceClassName}>
         <ExplorerPanel
+          isCollapsed={leftCollapsed}
+          onCollapse={() => setLeftCollapsed(true)}
           repoPath={repoPath}
           onRepoPathChange={setRepoPath}
           onScan={handleScan}
@@ -298,7 +341,8 @@ export function AppShell() {
           selectedTestId={selectedTestId}
           onSelectTest={handleSelectTest}
           selectedNodeId={selectedNodeId}
-          onSelectNode={handleSelectNode}
+          onSelectAffectedNode={handleSelectAffectedNode}
+          onSelectGapNode={handleSelectGapNode}
         />
         <GraphCanvas
           scanResult={scanResult}
@@ -321,8 +365,14 @@ export function AppShell() {
           focusMode={focusMode}
           onToggleFocusMode={handleToggleFocusMode}
           onResetFilters={handleResetFilters}
+          leftCollapsed={leftCollapsed}
+          rightCollapsed={rightCollapsed}
         />
         <InspectorPanel
+          isCollapsed={rightCollapsed}
+          onCollapse={() => setRightCollapsed(true)}
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
           scanResult={scanResult}
           selectedFile={selectedFile}
           graphResult={graphResult}

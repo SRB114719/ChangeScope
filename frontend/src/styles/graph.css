@@ -388,12 +388,15 @@
   padding: 6px 12px;
 }
 
-/* React Flow MiniMap dark styling */
+/* React Flow MiniMap dark styling — compact so it never obstructs graph nodes */
 .react-flow__minimap {
-  background-color: rgba(12, 18, 34, 0.9) !important;
+  width: 148px !important;
+  height: 100px !important;
+  background-color: rgba(12, 18, 34, 0.88) !important;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   overflow: hidden;
+  opacity: 0.92;
 }
 
 /* Inspector Badges & Dependency Lists */

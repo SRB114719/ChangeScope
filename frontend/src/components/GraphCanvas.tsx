@@ -62,6 +62,8 @@ interface GraphCanvasProps {
   focusMode: boolean;
   onToggleFocusMode: () => void;
   onResetFilters: () => void;
+  leftCollapsed: boolean;
+  rightCollapsed: boolean;
 }
 
 function GraphCanvasInner({
@@ -85,6 +87,8 @@ function GraphCanvasInner({
   focusMode,
   onToggleFocusMode,
   onResetFilters,
+  leftCollapsed,
+  rightCollapsed,
 }: GraphCanvasProps) {
   const { fitView } = useReactFlow();
   const draggedPositionsRef = useRef<Map<string, NodePosition>>(new Map());
@@ -169,10 +173,18 @@ function GraphCanvasInner({
       return;
     }
     const timer = window.setTimeout(() => {
-      void fitView({ padding: 0.18, duration: 220, maxZoom: 1.25 });
-    }, 30);
+      void fitView({ padding: 0.18, duration: 200, maxZoom: 1.25 });
+    }, 50);
     return () => window.clearTimeout(timer);
-  }, [graphResult, focusMode, layoutVersion, fitView, transformed?.flowNodes.length]);
+  }, [
+    graphResult,
+    focusMode,
+    layoutVersion,
+    leftCollapsed,
+    rightCollapsed,
+    fitView,
+    transformed?.flowNodes.length,
+  ]);
 
   const handleNodesChange = useCallback((changes: NodeChange<DependencyFlowNode>[]) => {
     setNodes((prev) => {
