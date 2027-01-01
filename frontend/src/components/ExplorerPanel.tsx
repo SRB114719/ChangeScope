@@ -10,6 +10,9 @@ interface ExplorerPanelProps {
   scanResult: RepositoryScanResponse | null;
   selectedFilePath: string | null;
   onSelectFile: (relativePath: string) => void;
+  onGenerateGraph: () => void;
+  isGeneratingGraph: boolean;
+  graphError: string | null;
 }
 
 export function ExplorerPanel({
@@ -21,6 +24,9 @@ export function ExplorerPanel({
   scanResult,
   selectedFilePath,
   onSelectFile,
+  onGenerateGraph,
+  isGeneratingGraph,
+  graphError,
 }: ExplorerPanelProps) {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,9 +50,13 @@ export function ExplorerPanel({
             placeholder="C:\path\to\python-repo"
             value={repoPath}
             onChange={(event) => onRepoPathChange(event.target.value)}
-            disabled={isScanning}
+            disabled={isScanning || isGeneratingGraph}
           />
-          <button type="submit" className="cs-button" disabled={isScanning}>
+          <button
+            type="submit"
+            className="cs-button"
+            disabled={isScanning || isGeneratingGraph}
+          >
             {isScanning ? 'Scanning…' : 'Scan Repository'}
           </button>
         </form>
@@ -63,6 +73,21 @@ export function ExplorerPanel({
 
         {!isScanning && scanResult && (
           <div className="cs-explorer-results">
+            <button
+              type="button"
+              className="cs-button cs-button--secondary"
+              onClick={onGenerateGraph}
+              disabled={isGeneratingGraph}
+            >
+              {isGeneratingGraph ? 'Generating Graph…' : 'Generate Dependency Graph'}
+            </button>
+
+            {graphError && (
+              <div className="cs-alert cs-alert--error" role="alert">
+                {graphError}
+              </div>
+            )}
+
             <div className="cs-stats-grid">
               <div className="cs-stat">
                 <span className="cs-stat-value">{scanResult.summary.total_files}</span>

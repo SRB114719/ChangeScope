@@ -204,6 +204,21 @@
   cursor: not-allowed;
 }
 
+.cs-button--secondary {
+  border-color: rgba(167, 139, 250, 0.38);
+  background-color: var(--glow-lavender);
+  color: var(--accent-lavender);
+}
+
+.cs-button--secondary:hover:not(:disabled) {
+  background-color: rgba(167, 139, 250, 0.24);
+  border-color: var(--accent-lavender);
+}
+
+.cs-stats-grid--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .cs-alert {
   padding: 10px 12px;
   border-radius: var(--radius-sm);

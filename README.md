@@ -4,7 +4,7 @@ ChangeScope is a browser-based developer intelligence platform that analyses sof
 
 ## Project Status
 
-**Milestone 2 (M2): Repository Scanner** — Includes the M1 monorepo scaffold plus a recursive Python repository scanner (`backend/app/analysis/scanner.py`), `POST /api/repositories/scan` API endpoint, Pytest coverage, and a minimal frontend scanner interface in the Repository Explorer and Context & Analysis panels. Dependency graph generation (M3), AST import analysis, and change-impact recommendations are scheduled for subsequent milestones.
+**Milestone 3 (M3): Dependency Graph Engine** — Builds on M1 and M2 with a Python AST static-analysis engine (`backend/app/analysis/ast_extractor.py`), internal/external/unresolved import resolver (`backend/app/analysis/import_resolver.py`), NetworkX directed graph builder (`backend/app/analysis/graph_builder.py`), `POST /api/repositories/graph` API endpoint, comprehensive Pytest coverage, and frontend graph-generation controls and statistics. Interactive React Flow graph visualisation (M4) and change-impact analysis are scheduled for subsequent milestones.
 
 ## Repository Structure
 
@@ -53,6 +53,17 @@ Scan a local Python repository:
 
 ```text
 POST http://127.0.0.1:8000/api/repositories/scan
+Content-Type: application/json
+
+{
+  "path": "C:\\path\\to\\your\\python-repo"
+}
+```
+
+Generate a static dependency graph for a local Python repository:
+
+```text
+POST http://127.0.0.1:8000/api/repositories/graph
 Content-Type: application/json
 
 {

@@ -1,8 +1,10 @@
+import type { DependencyGraphResponse } from '../types/graph';
 import type { PythonFileMetadata, RepositoryScanResponse } from '../types/repository';
 
 interface InspectorPanelProps {
   scanResult: RepositoryScanResponse | null;
   selectedFile: PythonFileMetadata | null;
+  graphResult: DependencyGraphResponse | null;
 }
 
 function formatBytes(bytes: number): string {
@@ -12,7 +14,11 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-export function InspectorPanel({ scanResult, selectedFile }: InspectorPanelProps) {
+export function InspectorPanel({
+  scanResult,
+  selectedFile,
+  graphResult,
+}: InspectorPanelProps) {
   return (
     <aside className="cs-panel cs-panel--right" aria-label="Context and analysis">
       <div className="cs-panel-header">
@@ -21,11 +27,75 @@ export function InspectorPanel({ scanResult, selectedFile }: InspectorPanelProps
       <div className="cs-panel-body">
         {!scanResult ? (
           <p className="cs-empty-note">
-            Scan a repository to inspect discovered packages and Python file metadata. Dependency
-            and change-impact analysis will be added in future milestones.
+            Scan a repository to inspect discovered packages, Python file metadata, and static
+            dependency graph statistics.
           </p>
         ) : (
           <div className="cs-inspector-sections">
+            {graphResult && (
+              <section className="cs-inspector-section">
+                <h3 className="cs-section-heading">Dependency Graph</h3>
+                <div className="cs-stats-grid cs-stats-grid--two">
+                  <div className="cs-stat">
+                    <span className="cs-stat-value">{graphResult.summary.module_count}</span>
+                    <span className="cs-stat-label">Modules</span>
+                  </div>
+                  <div className="cs-stat">
+                    <span className="cs-stat-value">{graphResult.summary.class_count}</span>
+                    <span className="cs-stat-label">Classes</span>
+                  </div>
+                  <div className="cs-stat">
+                    <span className="cs-stat-value">
+                      {graphResult.summary.function_count + graphResult.summary.method_count}
+                    </span>
+                    <span className="cs-stat-label">Funcs &amp; Methods</span>
+                  </div>
+                  <div className="cs-stat">
+                    <span className="cs-stat-value">{graphResult.summary.imports_edge_count}</span>
+                    <span className="cs-stat-label">Import Edges</span>
+                  </div>
+                </div>
+                <dl className="cs-meta-list">
+                  <div className="cs-meta-row">
+                    <dt>Total Nodes / Edges</dt>
+                    <dd>
+                      {graphResult.summary.total_nodes} nodes · {graphResult.summary.total_edges}{' '}
+                      edges
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>Relationships</dt>
+                    <dd>
+                      {graphResult.summary.imports_edge_count} IMPORTS ·{' '}
+                      {graphResult.summary.defines_edge_count} DEFINES ·{' '}
+                      {graphResult.summary.contains_edge_count} CONTAINS
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>External / Unresolved Imports</dt>
+                    <dd>
+                      {graphResult.summary.external_import_count} external ·{' '}
+                      {graphResult.summary.unresolved_import_count} unresolved
+                    </dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+
+            {graphResult && graphResult.unresolved_imports.length > 0 && (
+              <section className="cs-inspector-section">
+                <h3 className="cs-section-heading">Unresolved Imports</h3>
+                <ul className="cs-warning-list">
+                  {graphResult.unresolved_imports.slice(0, 10).map((item) => (
+                    <li key={`${item.relative_path}:${item.line_number}:${item.target}`}>
+                      <code>{item.target}</code> ({item.relative_path}:{item.line_number}) —{' '}
+                      {item.reason}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section className="cs-inspector-section">
               <h3 className="cs-section-heading">Repository Summary</h3>
               <dl className="cs-meta-list">
@@ -76,11 +146,11 @@ export function InspectorPanel({ scanResult, selectedFile }: InspectorPanelProps
               </section>
             )}
 
-            {scanResult.summary.warnings.length > 0 && (
+            {(graphResult?.summary.warnings ?? scanResult.summary.warnings).length > 0 && (
               <section className="cs-inspector-section">
                 <h3 className="cs-section-heading">Warnings</h3>
                 <ul className="cs-warning-list">
-                  {scanResult.summary.warnings.map((warning) => (
+                  {(graphResult?.summary.warnings ?? scanResult.summary.warnings).map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}
                 </ul>

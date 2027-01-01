@@ -7,19 +7,22 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 ```text
 +--------------------------------------------------+
 |             Frontend (React + Vite)              |
-|  Left: Repository Explorer (Path Input & Files)  |
+|  Left: Repository Explorer (Scan & Graph Trigger)|
 |  Centre: Interactive Graph Canvas (React Flow)   |
-|  Right: Context & Analysis Inspector (Metadata)  |
+|  Right: Context & Analysis Inspector (Stats)     |
 +------------------------+-------------------------+
                          | HTTP / JSON (/api/*)
                          v
 +--------------------------------------------------+
 |              Backend (FastAPI)                   |
-|  API Layer:      app/api/ (health, scan)         |
-|  Analysis Layer: app/analysis/scanner.py         |
+|  API Layer:      app/api/ (health, scan, graph)  |
+|  Analysis Layer: app/analysis/                   |
+|    - scanner.py          (M2 file discovery)     |
+|    - ast_extractor.py    (M3 Python AST parsing) |
+|    - import_resolver.py  (M3 import resolution)  |
+|    - graph_builder.py    (M3 NetworkX graph)     |
 |  Configuration:  app/core/config.py              |
-|  Future Modules: AST parsing, NetworkX graphs,   |
-|                  impact & test recommendation    |
+|  Future Modules: impact & test recommendation    |
 +--------------------------------------------------+
 ```
 
@@ -28,17 +31,18 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 - **Entry point:** `src/main.tsx` mounts `src/App.tsx` and loads React Flow styles alongside global design tokens.
 - **Types & API client:**
   - `src/types/repository.ts` defines TypeScript interfaces for scan summaries and discovered Python file metadata.
-  - `src/services/api.ts` communicates with `POST /api/repositories/scan` and surfaces structured API errors.
+  - `src/types/graph.ts` defines TypeScript interfaces for dependency graph nodes, edges, summary statistics, and external/unresolved imports.
+  - `src/services/api.ts` communicates with `POST /api/repositories/scan` and `POST /api/repositories/graph` with consistent error parsing.
 - **Design tokens & styling:**
   - `src/styles/tokens.css` defines the midnight/navy colour palette, subtle cyan/lavender/blue accents, typography, and layout dimensions.
   - `src/styles/global.css` sets base resets and dark overrides for React Flow controls.
-  - `src/styles/shell.css` styles the three-pane workspace layout and scanner controls.
+  - `src/styles/shell.css` styles the three-pane workspace layout, scanner controls, and graph statistics.
 - **Application shell (`src/components/`):**
-  - `AppShell.tsx` manages repository scan state and coordinates the top bar and three-pane workspace grid.
+  - `AppShell.tsx` manages repository scan and dependency graph state across the three-pane workspace.
   - `TopBar.tsx` displays product identity and the active repository name.
-  - `ExplorerPanel.tsx` provides the local repository path input, scan trigger, loading/error states, summary counts, and discovered Python file list.
-  - `GraphCanvas.tsx` mounts the `@xyflow/react` viewport (ready for M3 dependency graph rendering).
-  - `InspectorPanel.tsx` displays repository summary metrics, discovered packages, warnings, and selected file metadata.
+  - `ExplorerPanel.tsx` provides the local repository path input, scan trigger, dependency graph generation trigger, loading/error states, summary counts, and discovered Python file list.
+  - `GraphCanvas.tsx` mounts the `@xyflow/react` viewport and reports scan/graph generation status (full interactive node/edge visualisation arrives in M4).
+  - `InspectorPanel.tsx` displays dependency graph statistics, unresolved imports, repository summary metrics, discovered packages, warnings, and selected file metadata.
 - **Development proxy:** `vite.config.ts` proxies `/api` requests to `http://127.0.0.1:8000` so the frontend can talk to the backend without CORS issues in local development.
 
 ## Backend Architecture (`backend/`)
@@ -47,15 +51,16 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 - **Configuration:** `app/core/config.py` reads environment variables with sensible local defaults.
 - **API routes:**
   - `app/api/health.py` exposes `GET /api/health` for liveness verification.
-  - `app/api/scan.py` exposes `POST /api/repositories/scan` with Pydantic request/response models and structured HTTP error mapping (`400`, `403`, `404`).
-- **Repository scanner (`app/analysis/scanner.py`):**
-  - Independent of the future dependency graph engine so M3 can build directly on top of its structured output.
-  - Uses centralised exclusion rules (`ScanConfig`) to skip `.git`, virtual environments, `node_modules`, `__pycache__`, `.pytest_cache`, `dist`, `build`, `*.egg-info`, and compiled/generated Python artefacts.
-  - Validates repository roots safely, does not follow symlinks outside the supplied root, handles unreadable paths gracefully, and extracts relative path, dotted module name, package membership, file size, and line count for each `.py` file.
-- **Planned extensions (M3+):**
-  - Python AST static analysis to extract module, class, and function dependencies.
-  - NetworkX directed graph construction for dependency traversal and change-impact propagation.
-  - Regression test mapping and recommendation endpoints.
+  - `app/api/scan.py` exposes `POST /api/repositories/scan` for repository discovery.
+  - `app/api/graph.py` exposes `POST /api/repositories/graph` returning typed graph nodes, edges, summary statistics, external imports, and unresolved imports.
+- **Analysis pipeline (`app/analysis/`):**
+  - `scanner.py` (M2): Recursively discovers Python files and packages using centralised exclusions (`ScanConfig`) and safe path validation.
+  - `ast_extractor.py` (M3): Uses Python's standard-library `ast` module to extract classes (including nested classes), functions, methods, `import` / `from ... import` statements, relative import levels, and line numbers while handling syntax errors gracefully.
+  - `import_resolver.py` (M3): Resolves absolute and relative imports against the scanned repository module index, separating internal dependencies from standard-library, third-party, and unresolved imports.
+  - `graph_builder.py` (M3): Constructs a deterministic NetworkX `MultiDiGraph` with stable node IDs (`Module`, `Class`, `Function`, `Method`) and deduplicated directed relationships (`IMPORTS`, `DEFINES`, `CONTAINS`).
+- **Planned extensions (M4+):**
+  - Interactive React Flow graph visualisation and layout in the frontend.
+  - Change-impact propagation and regression test recommendation endpoints.
   - Optional SQLite persistence only if caching or historical analysis is required.
 
 ## Testing Strategy
