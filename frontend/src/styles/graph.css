@@ -486,3 +486,224 @@
   color: var(--text-muted);
   flex-shrink: 0;
 }
+
+/* M5 Git Change Impact Highlighting & Controls */
+.cs-node--impact-changed {
+  border-color: rgba(251, 113, 133, 0.7);
+  box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.28), 0 0 16px rgba(251, 113, 133, 0.16);
+}
+
+.cs-node--impact-direct {
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.22), 0 0 14px rgba(251, 191, 36, 0.14);
+}
+
+.cs-node--impact-indirect {
+  border-color: rgba(167, 139, 250, 0.55);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.18), 0 0 12px rgba(167, 139, 250, 0.12);
+}
+
+.cs-node-impact-pill {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.cs-node-impact-pill--changed,
+.cs-impact-tag--changed {
+  color: var(--accent-rose);
+  background-color: rgba(251, 113, 133, 0.15);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+}
+
+.cs-node-impact-pill--direct,
+.cs-impact-tag--direct {
+  color: var(--accent-amber);
+  background-color: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+}
+
+.cs-node-impact-pill--indirect,
+.cs-impact-tag--indirect {
+  color: var(--accent-lavender);
+  background-color: rgba(167, 139, 250, 0.15);
+  border: 1px solid rgba(167, 139, 250, 0.38);
+}
+
+.cs-impact-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.cs-tool-btn--impact {
+  border-color: rgba(251, 191, 36, 0.45);
+  background-color: rgba(251, 191, 36, 0.12);
+  color: var(--accent-amber);
+}
+
+.cs-tool-btn--impact:hover {
+  border-color: var(--accent-amber);
+  background-color: rgba(251, 191, 36, 0.2);
+}
+
+.cs-impact-toolbar-summary {
+  color: var(--accent-amber);
+}
+
+.cs-impact-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background-color: rgba(7, 11, 20, 0.55);
+  border: 1px solid var(--border-subtle);
+}
+
+.cs-impact-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cs-link-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.cs-link-btn:hover {
+  color: var(--text-primary);
+}
+
+.cs-ref-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cs-input--compact {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.cs-button--impact {
+  border-color: rgba(251, 191, 36, 0.38);
+  background-color: rgba(251, 191, 36, 0.12);
+  color: var(--accent-amber);
+}
+
+.cs-button--impact:hover:not(:disabled) {
+  background-color: rgba(251, 191, 36, 0.22);
+  border-color: var(--accent-amber);
+}
+
+.cs-impact-summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cs-stat--changed {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+
+.cs-stat--direct {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+.cs-stat--indirect {
+  border-color: rgba(167, 139, 250, 0.32);
+}
+
+.cs-impact-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.cs-impact-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-impact-item:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-subtle);
+}
+
+.cs-impact-reason {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.cs-paths-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cs-path-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cs-path-chain {
+  padding: 7px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.cs-path-arrow {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.cs-path-node-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent-cyan);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: rgba(56, 189, 248, 0.35);
+}
+
+.cs-path-node-btn:hover {
+  color: var(--text-primary);
+}

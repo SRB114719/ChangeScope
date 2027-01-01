@@ -17,6 +17,7 @@ import {
 } from '../graph/transform';
 import type { NodePosition } from '../graph/layout';
 import type { DependencyGraphResponse, GraphNodeType } from '../types/graph';
+import type { ImpactAnalysisResponse, ImpactLevel } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
 import { DependencyNode } from './DependencyNode';
 import { GraphToolbar } from './GraphToolbar';
@@ -32,12 +33,21 @@ const MINIMAP_COLORS: Record<GraphNodeType, string> = {
   Method: '#8b5cf6',
 };
 
+const IMPACT_MINIMAP_COLORS: Record<ImpactLevel, string> = {
+  Changed: '#fb7185',
+  Direct: '#fbbf24',
+  Indirect: '#a78bfa',
+};
+
 interface GraphCanvasProps {
   scanResult: RepositoryScanResponse | null;
   isScanning: boolean;
   graphResult: DependencyGraphResponse | null;
   isGeneratingGraph: boolean;
   graphError: string | null;
+  impactResult: ImpactAnalysisResponse | null;
+  isAnalyzingImpact: boolean;
+  onClearImpact: () => void;
   visibleTypes: ReadonlySet<GraphNodeType>;
   onToggleType: (type: GraphNodeType) => void;
   searchQuery: string;
@@ -57,6 +67,9 @@ function GraphCanvasInner({
   graphResult,
   isGeneratingGraph,
   graphError,
+  impactResult,
+  isAnalyzingImpact,
+  onClearImpact,
   visibleTypes,
   onToggleType,
   searchQuery,
@@ -73,12 +86,21 @@ function GraphCanvasInner({
   const draggedPositionsRef = useRef<Map<string, NodePosition>>(new Map());
   const [layoutVersion, setLayoutVersion] = useState(0);
 
-  // Reset manual node positions whenever a brand new graph is loaded.
   useEffect(() => {
     draggedPositionsRef.current = new Map();
   }, [graphResult]);
 
-  // Build transformed React Flow nodes & edges.
+  const impactByNodeId = useMemo(() => {
+    if (!impactResult) {
+      return null;
+    }
+    const map = new Map<string, ImpactLevel>();
+    for (const item of impactResult.affected_components) {
+      map.set(item.node_id, item.impact_level);
+    }
+    return map;
+  }, [impactResult]);
+
   const transformed = useMemo(() => {
     if (!graphResult) {
       return null;
@@ -91,10 +113,10 @@ function GraphCanvasInner({
         selectedNodeId,
         selectedEdgeId,
         focusMode,
+        impactByNodeId,
       },
       draggedPositionsRef.current,
     );
-    // layoutVersion intentionally triggers re-layout when user clicks Reset View.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     graphResult,
@@ -103,6 +125,7 @@ function GraphCanvasInner({
     selectedNodeId,
     selectedEdgeId,
     focusMode,
+    impactByNodeId,
     layoutVersion,
   ]);
 
@@ -119,7 +142,6 @@ function GraphCanvasInner({
     setEdges(transformed.flowEdges);
   }, [transformed]);
 
-  // Fit view smoothly when a new graph is loaded, focus mode changes, or view is reset.
   useEffect(() => {
     if (!transformed || transformed.flowNodes.length === 0) {
       return;
@@ -183,7 +205,7 @@ function GraphCanvasInner({
 
   let overlayHeading = 'Dependency Graph Canvas';
   let overlayDescription =
-    'Scan a local Python repository and generate its dependency graph to explore modules, classes, functions, methods, and import relationships.';
+    'Scan a local Python repository, generate its dependency graph, and run Git change impact analysis to highlight potentially affected components.';
 
   if (isScanning) {
     overlayHeading = 'Scanning Repository…';
@@ -191,6 +213,9 @@ function GraphCanvasInner({
   } else if (isGeneratingGraph) {
     overlayHeading = 'Generating Dependency Graph…';
     overlayDescription = 'Parsing Python AST definitions and resolving internal imports.';
+  } else if (isAnalyzingImpact && !graphResult) {
+    overlayHeading = 'Analysing Git Changes…';
+    overlayDescription = 'Comparing revisions and tracing affected dependants.';
   } else if (graphError) {
     overlayHeading = 'Graph Generation Failed';
     overlayDescription = graphError;
@@ -203,7 +228,7 @@ function GraphCanvasInner({
       scanResult.summary.total_files === 1 ? '' : 's'
     } scanned`;
     overlayDescription =
-      'Click "Generate Dependency Graph" in the Repository Explorer to visualise code dependencies.';
+      'Click "Generate Dependency Graph" or "Analyze Git Changes" in the Repository Explorer.';
   }
 
   return (
@@ -223,6 +248,8 @@ function GraphCanvasInner({
           onToggleFocusMode={onToggleFocusMode}
           onClearSelection={handleClearSelection}
           onResetView={handleResetView}
+          impactResult={impactResult}
+          onClearImpact={onClearImpact}
         />
       )}
 
@@ -253,6 +280,10 @@ function GraphCanvasInner({
             zoomable
             nodeColor={(node) => {
               const flowNode = node as DependencyFlowNode;
+              const impactLevel = flowNode.data?.impactLevel;
+              if (impactLevel) {
+                return IMPACT_MINIMAP_COLORS[impactLevel];
+              }
               const nodeType = flowNode.data?.graphNode?.type;
               return nodeType ? MINIMAP_COLORS[nodeType] : '#60a5fa';
             }}

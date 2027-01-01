@@ -1,4 +1,5 @@
 import type { FormEvent } from 'react';
+import type { ImpactAnalysisResponse } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
 
 interface ExplorerPanelProps {
@@ -13,6 +14,17 @@ interface ExplorerPanelProps {
   onGenerateGraph: () => void;
   isGeneratingGraph: boolean;
   graphError: string | null;
+  baseRef: string;
+  targetRef: string;
+  onBaseRefChange: (value: string) => void;
+  onTargetRefChange: (value: string) => void;
+  onAnalyzeImpact: () => void;
+  onClearImpact: () => void;
+  isAnalyzingImpact: boolean;
+  impactError: string | null;
+  impactResult: ImpactAnalysisResponse | null;
+  selectedNodeId: string | null;
+  onSelectNode: (nodeId: string) => void;
 }
 
 export function ExplorerPanel({
@@ -27,7 +39,20 @@ export function ExplorerPanel({
   onGenerateGraph,
   isGeneratingGraph,
   graphError,
+  baseRef,
+  targetRef,
+  onBaseRefChange,
+  onTargetRefChange,
+  onAnalyzeImpact,
+  onClearImpact,
+  isAnalyzingImpact,
+  impactError,
+  impactResult,
+  selectedNodeId,
+  onSelectNode,
 }: ExplorerPanelProps) {
+  const isBusy = isScanning || isGeneratingGraph || isAnalyzingImpact;
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onScan();
@@ -50,13 +75,9 @@ export function ExplorerPanel({
             placeholder="C:\path\to\python-repo"
             value={repoPath}
             onChange={(event) => onRepoPathChange(event.target.value)}
-            disabled={isScanning || isGeneratingGraph}
+            disabled={isBusy}
           />
-          <button
-            type="submit"
-            className="cs-button"
-            disabled={isScanning || isGeneratingGraph}
-          >
+          <button type="submit" className="cs-button" disabled={isBusy}>
             {isScanning ? 'Scanning…' : 'Scan Repository'}
           </button>
         </form>
@@ -77,7 +98,7 @@ export function ExplorerPanel({
               type="button"
               className="cs-button cs-button--secondary"
               onClick={onGenerateGraph}
-              disabled={isGeneratingGraph}
+              disabled={isBusy}
             >
               {isGeneratingGraph ? 'Generating Graph…' : 'Generate Dependency Graph'}
             </button>
@@ -87,6 +108,107 @@ export function ExplorerPanel({
                 {graphError}
               </div>
             )}
+
+            <div className="cs-impact-box">
+              <div className="cs-impact-box-header">
+                <span className="cs-field-label">Git Change Impact</span>
+                {impactResult && (
+                  <button
+                    type="button"
+                    className="cs-link-btn"
+                    onClick={onClearImpact}
+                    disabled={isBusy}
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="cs-ref-inputs">
+                <input
+                  type="text"
+                  className="cs-input cs-input--compact"
+                  placeholder="Base ref (blank = HEAD)"
+                  aria-label="Baseline Git reference"
+                  value={baseRef}
+                  onChange={(event) => onBaseRefChange(event.target.value)}
+                  disabled={isBusy}
+                />
+                <input
+                  type="text"
+                  className="cs-input cs-input--compact"
+                  placeholder="Target ref (optional)"
+                  aria-label="Target Git reference"
+                  value={targetRef}
+                  onChange={(event) => onTargetRefChange(event.target.value)}
+                  disabled={isBusy}
+                />
+              </div>
+              <button
+                type="button"
+                className="cs-button cs-button--impact"
+                onClick={onAnalyzeImpact}
+                disabled={isBusy}
+              >
+                {isAnalyzingImpact ? 'Analyzing Changes…' : 'Analyze Git Changes'}
+              </button>
+
+              {impactError && (
+                <div className="cs-alert cs-alert--error" role="alert">
+                  {impactError}
+                </div>
+              )}
+
+              {impactResult && (
+                <div className="cs-impact-summary-block">
+                  <div className="cs-stats-grid">
+                    <div className="cs-stat cs-stat--changed">
+                      <span className="cs-stat-value">
+                        {impactResult.summary.changed_component_count}
+                      </span>
+                      <span className="cs-stat-label">Changed</span>
+                    </div>
+                    <div className="cs-stat cs-stat--direct">
+                      <span className="cs-stat-value">
+                        {impactResult.summary.direct_affected_count}
+                      </span>
+                      <span className="cs-stat-label">Direct</span>
+                    </div>
+                    <div className="cs-stat cs-stat--indirect">
+                      <span className="cs-stat-value">
+                        {impactResult.summary.indirect_affected_count}
+                      </span>
+                      <span className="cs-stat-label">Indirect</span>
+                    </div>
+                  </div>
+
+                  {impactResult.affected_components.length === 0 ? (
+                    <p className="cs-empty-note">No changed or affected Python components found.</p>
+                  ) : (
+                    <ul className="cs-impact-list" aria-label="Affected components">
+                      {impactResult.affected_components.slice(0, 25).map((comp) => (
+                        <li key={comp.node_id}>
+                          <button
+                            type="button"
+                            className={`cs-impact-item ${
+                              comp.node_id === selectedNodeId ? 'cs-file-item--selected' : ''
+                            }`}
+                            onClick={() => onSelectNode(comp.node_id)}
+                            title={comp.reason}
+                          >
+                            <span className="cs-dep-name">{comp.qualified_name}</span>
+                            <span
+                              className={`cs-impact-tag cs-impact-tag--${comp.impact_level.toLowerCase()}`}
+                            >
+                              {comp.impact_level}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="cs-stats-grid">
               <div className="cs-stat">
@@ -131,8 +253,8 @@ export function ExplorerPanel({
 
         {!isScanning && !scanResult && !error && (
           <p className="cs-empty-note">
-            Enter a local Python repository path above to discover its packages, modules, and file
-            metadata.
+            Enter a local Python repository path above to discover its packages, modules, and
+            analyse Git change impact.
           </p>
         )}
       </div>

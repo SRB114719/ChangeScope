@@ -4,7 +4,7 @@ ChangeScope is a browser-based developer intelligence platform that analyses sof
 
 ## Project Status
 
-**Milestone 4 (M4): Interactive Dependency Graph Visualization** — Turns the M3 static dependency graph into an interactive React Flow (`@xyflow/react`) visualisation with deterministic Dagre layered layout, distinct visual identities for `Module` (cyan), `Class` (lavender), `Function` (blue), and `Method` (violet) nodes, directional `IMPORTS` / `DEFINES` / `CONTAINS` edges, search, node-type filtering, neighbourhood highlighting, focus mode, and a rich Context & Analysis inspector. Change-impact analysis and regression test recommendations are scheduled for subsequent milestones.
+**Milestone 5 (M5): Git Change Impact Analysis** — Adds evidence-backed Git change impact analysis on top of the M1–M4 scanner, dependency graph engine, and interactive React Flow visualisation. Detects uncommitted changes against `HEAD` or diffs two explicit Git references, identifies AST-level symbol changes (accounting for line shifts and flagging uncertain matches), traces direct and transitive dependants with preserved dependency paths, and highlights `Changed`, `Direct`, and `Indirect` components directly on the graph. Regression test recommendation is scheduled for M6.
 
 ## Repository Structure
 
@@ -75,6 +75,19 @@ Content-Type: application/json
 
 {
   "path": "C:\\path\\to\\your\\python-repo"
+}
+```
+
+Analyse Git change impact (uncommitted changes against `HEAD`, or optional `base_ref` / `target_ref` comparison):
+
+```text
+POST http://127.0.0.1:8000/api/repositories/impact
+Content-Type: application/json
+
+{
+  "path": "C:\\path\\to\\your\\git-python-repo",
+  "base_ref": "HEAD~1",
+  "target_ref": "HEAD"
 }
 ```
 

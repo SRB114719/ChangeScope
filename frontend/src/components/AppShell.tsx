@@ -1,6 +1,11 @@
 import { useCallback, useState } from 'react';
-import { generateDependencyGraph, scanRepository } from '../services/api';
+import {
+  analyzeRepositoryImpact,
+  generateDependencyGraph,
+  scanRepository,
+} from '../services/api';
 import type { DependencyGraphResponse, GraphNodeType } from '../types/graph';
+import type { ImpactAnalysisResponse } from '../types/impact';
 import type { PythonFileMetadata, RepositoryScanResponse } from '../types/repository';
 import { TopBar } from './TopBar';
 import { ExplorerPanel } from './ExplorerPanel';
@@ -19,6 +24,12 @@ export function AppShell() {
   const [graphResult, setGraphResult] = useState<DependencyGraphResponse | null>(null);
   const [isGeneratingGraph, setIsGeneratingGraph] = useState(false);
   const [graphError, setGraphError] = useState<string | null>(null);
+
+  const [baseRef, setBaseRef] = useState('');
+  const [targetRef, setTargetRef] = useState('');
+  const [impactResult, setImpactResult] = useState<ImpactAnalysisResponse | null>(null);
+  const [isAnalyzingImpact, setIsAnalyzingImpact] = useState(false);
+  const [impactError, setImpactError] = useState<string | null>(null);
 
   const [visibleTypes, setVisibleTypes] = useState<Set<GraphNodeType>>(
     () => new Set(ALL_NODE_TYPES),
@@ -47,6 +58,8 @@ export function AppShell() {
     setError(null);
     setGraphResult(null);
     setGraphError(null);
+    setImpactResult(null);
+    setImpactError(null);
     resetGraphViewState();
 
     try {
@@ -83,6 +96,43 @@ export function AppShell() {
       setIsGeneratingGraph(false);
     }
   };
+
+  const handleAnalyzeImpact = async () => {
+    if (!scanResult) {
+      return;
+    }
+
+    setIsAnalyzingImpact(true);
+    setImpactError(null);
+
+    try {
+      // Ensure graph is loaded so impact highlighting can render directly on the canvas.
+      const targetPath = scanResult.summary.repository_path;
+      const [impact, graph] = await Promise.all([
+        analyzeRepositoryImpact(targetPath, baseRef, targetRef),
+        graphResult ? Promise.resolve(graphResult) : generateDependencyGraph(targetPath),
+      ]);
+      if (!graphResult) {
+        setGraphResult(graph);
+      }
+      setImpactResult(impact);
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setFocusMode(false);
+    } catch (err) {
+      setImpactResult(null);
+      setImpactError(
+        err instanceof Error ? err.message : 'Unable to run Git change impact analysis.',
+      );
+    } finally {
+      setIsAnalyzingImpact(false);
+    }
+  };
+
+  const handleClearImpact = useCallback(() => {
+    setImpactResult(null);
+    setImpactError(null);
+  }, []);
 
   const handleSelectFile = useCallback(
     (relativePath: string) => {
@@ -170,6 +220,17 @@ export function AppShell() {
           onGenerateGraph={handleGenerateGraph}
           isGeneratingGraph={isGeneratingGraph}
           graphError={graphError}
+          baseRef={baseRef}
+          targetRef={targetRef}
+          onBaseRefChange={setBaseRef}
+          onTargetRefChange={setTargetRef}
+          onAnalyzeImpact={handleAnalyzeImpact}
+          onClearImpact={handleClearImpact}
+          isAnalyzingImpact={isAnalyzingImpact}
+          impactError={impactError}
+          impactResult={impactResult}
+          selectedNodeId={selectedNodeId}
+          onSelectNode={handleSelectNode}
         />
         <GraphCanvas
           scanResult={scanResult}
@@ -177,6 +238,9 @@ export function AppShell() {
           graphResult={graphResult}
           isGeneratingGraph={isGeneratingGraph}
           graphError={graphError}
+          impactResult={impactResult}
+          isAnalyzingImpact={isAnalyzingImpact}
+          onClearImpact={handleClearImpact}
           visibleTypes={visibleTypes}
           onToggleType={handleToggleType}
           searchQuery={searchQuery}
@@ -193,6 +257,7 @@ export function AppShell() {
           scanResult={scanResult}
           selectedFile={selectedFile}
           graphResult={graphResult}
+          impactResult={impactResult}
           selectedNodeId={selectedNodeId}
           selectedEdgeId={selectedEdgeId}
           onSelectNode={handleSelectNode}

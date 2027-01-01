@@ -1,10 +1,12 @@
 import type { DependencyGraphResponse, GraphEdge, GraphNode } from '../types/graph';
+import type { AffectedComponent, ImpactAnalysisResponse } from '../types/impact';
 import type { PythonFileMetadata, RepositoryScanResponse } from '../types/repository';
 
 interface InspectorPanelProps {
   scanResult: RepositoryScanResponse | null;
   selectedFile: PythonFileMetadata | null;
   graphResult: DependencyGraphResponse | null;
+  impactResult: ImpactAnalysisResponse | null;
   selectedNodeId: string | null;
   selectedEdgeId: string | null;
   onSelectNode: (nodeId: string | null) => void;
@@ -22,6 +24,7 @@ export function InspectorPanel({
   scanResult,
   selectedFile,
   graphResult,
+  impactResult,
   selectedNodeId,
   selectedEdgeId,
   onSelectNode,
@@ -37,6 +40,11 @@ export function InspectorPanel({
   const selectedEdge: GraphEdge | null =
     selectedEdgeId && graphResult
       ? (graphResult.edges.find((edge) => edge.id === selectedEdgeId) ?? null)
+      : null;
+
+  const selectedImpact: AffectedComponent | null =
+    selectedNodeId && impactResult
+      ? (impactResult.affected_components.find((c) => c.node_id === selectedNodeId) ?? null)
       : null;
 
   const incomingEdges: GraphEdge[] =
@@ -62,11 +70,56 @@ export function InspectorPanel({
       <div className="cs-panel-body">
         {!scanResult ? (
           <p className="cs-empty-note">
-            Scan a repository and generate its dependency graph to inspect modules, classes,
-            functions, methods, and code relationships.
+            Scan a repository, generate its dependency graph, and run Git change impact analysis to
+            inspect affected components and dependency paths.
           </p>
         ) : selectedNode ? (
           <div className="cs-inspector-sections">
+            {selectedImpact && (
+              <section className="cs-inspector-section">
+                <div className="cs-inspector-header-row">
+                  <h3 className="cs-section-heading">Impact Analysis</h3>
+                  <span
+                    className={`cs-impact-tag cs-impact-tag--${selectedImpact.impact_level.toLowerCase()}`}
+                  >
+                    {selectedImpact.impact_level}
+                  </span>
+                </div>
+                <p className="cs-impact-reason">{selectedImpact.reason}</p>
+
+                {selectedImpact.dependency_paths.length > 0 && (
+                  <div className="cs-paths-block">
+                    <span className="cs-field-label">
+                      Dependency Path{selectedImpact.dependency_paths.length === 1 ? '' : 's'}
+                    </span>
+                    <div className="cs-path-list">
+                      {selectedImpact.dependency_paths.map((path, idx) => (
+                        <div key={idx} className="cs-path-chain">
+                          {path.map((step, stepIdx) => (
+                            <span key={`${step.node_id}-${stepIdx}`} className="cs-path-step">
+                              {stepIdx > 0 && (
+                                <span className="cs-path-arrow">
+                                  {' '}
+                                  —{step.relationship_from_previous ?? 'DEP'}→{' '}
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                className="cs-path-node-btn"
+                                onClick={() => onSelectNode(step.node_id)}
+                              >
+                                {step.qualified_name}
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
             <section className="cs-inspector-section">
               <div className="cs-inspector-header-row">
                 <h3 className="cs-section-heading">Selected Node</h3>
@@ -234,12 +287,62 @@ export function InspectorPanel({
           </div>
         ) : (
           <div className="cs-inspector-sections">
+            {impactResult && (
+              <section className="cs-inspector-section">
+                <h3 className="cs-section-heading">Git Change Impact Report</h3>
+                <dl className="cs-meta-list">
+                  <div className="cs-meta-row">
+                    <dt>Git Revision</dt>
+                    <dd className="cs-mono-wrap">
+                      {impactResult.git_info.current_branch ?? 'detached'} ·{' '}
+                      {impactResult.git_info.baseline_ref ?? 'none'} →{' '}
+                      {impactResult.git_info.target_ref ?? 'WORKING_TREE'}
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>Changed Files</dt>
+                    <dd>
+                      {impactResult.summary.changed_python_files} Python /{' '}
+                      {impactResult.summary.total_changed_files} total (
+                      {impactResult.summary.added_files} added, {impactResult.summary.modified_files}{' '}
+                      mod, {impactResult.summary.deleted_files} del,{' '}
+                      {impactResult.summary.renamed_files} ren)
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>Changed Definitions</dt>
+                    <dd>
+                      {impactResult.summary.changed_symbols} total (
+                      {impactResult.summary.added_definitions} added,{' '}
+                      {impactResult.summary.modified_definitions} mod,{' '}
+                      {impactResult.summary.deleted_definitions} del)
+                    </dd>
+                  </div>
+                </dl>
+
+                {impactResult.uncertain_cases.length > 0 && (
+                  <div className="cs-paths-block">
+                    <span className="cs-field-label">
+                      Uncertain Analysis Cases ({impactResult.uncertain_cases.length})
+                    </span>
+                    <ul className="cs-warning-list">
+                      {impactResult.uncertain_cases.slice(0, 8).map((item, idx) => (
+                        <li key={`${item.relative_path}-${item.category}-${idx}`}>
+                          <code>{item.relative_path}</code>: {item.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
             {graphResult ? (
               <section className="cs-inspector-section">
                 <h3 className="cs-section-heading">Dependency Graph</h3>
                 <p className="cs-empty-note">
-                  Select any node or edge on the canvas to inspect its source location and
-                  dependencies.
+                  Select any node or edge on the canvas to inspect its source location,
+                  dependencies, and impact path.
                 </p>
                 <div className="cs-stats-grid cs-stats-grid--two">
                   <div className="cs-stat">
@@ -261,39 +364,8 @@ export function InspectorPanel({
                     <span className="cs-stat-label">Import Edges</span>
                   </div>
                 </div>
-                <dl className="cs-meta-list">
-                  <div className="cs-meta-row">
-                    <dt>Relationships</dt>
-                    <dd>
-                      {graphResult.summary.imports_edge_count} IMPORTS ·{' '}
-                      {graphResult.summary.defines_edge_count} DEFINES ·{' '}
-                      {graphResult.summary.contains_edge_count} CONTAINS
-                    </dd>
-                  </div>
-                  <div className="cs-meta-row">
-                    <dt>External / Unresolved Imports</dt>
-                    <dd>
-                      {graphResult.summary.external_import_count} external ·{' '}
-                      {graphResult.summary.unresolved_import_count} unresolved
-                    </dd>
-                  </div>
-                </dl>
               </section>
             ) : null}
-
-            {graphResult && graphResult.unresolved_imports.length > 0 && (
-              <section className="cs-inspector-section">
-                <h3 className="cs-section-heading">Unresolved Imports</h3>
-                <ul className="cs-warning-list">
-                  {graphResult.unresolved_imports.slice(0, 10).map((item) => (
-                    <li key={`${item.relative_path}:${item.line_number}:${item.target}`}>
-                      <code>{item.target}</code> ({item.relative_path}:{item.line_number}) —{' '}
-                      {item.reason}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
 
             <section className="cs-inspector-section">
               <h3 className="cs-section-heading">Repository Summary</h3>
@@ -330,29 +402,12 @@ export function InspectorPanel({
                     <dd className="cs-mono-wrap">{selectedFile.module_name}</dd>
                   </div>
                   <div className="cs-meta-row">
-                    <dt>Package</dt>
-                    <dd className="cs-mono-wrap">{selectedFile.package ?? 'Standalone'}</dd>
-                  </div>
-                  <div className="cs-meta-row">
-                    <dt>Lines</dt>
-                    <dd>{selectedFile.line_count}</dd>
-                  </div>
-                  <div className="cs-meta-row">
-                    <dt>Size</dt>
-                    <dd>{formatBytes(selectedFile.size_bytes)}</dd>
+                    <dt>Lines / Size</dt>
+                    <dd>
+                      {selectedFile.line_count} lines · {formatBytes(selectedFile.size_bytes)}
+                    </dd>
                   </div>
                 </dl>
-              </section>
-            )}
-
-            {(graphResult?.summary.warnings ?? scanResult.summary.warnings).length > 0 && (
-              <section className="cs-inspector-section">
-                <h3 className="cs-section-heading">Warnings</h3>
-                <ul className="cs-warning-list">
-                  {(graphResult?.summary.warnings ?? scanResult.summary.warnings).map((warning) => (
-                    <li key={warning}>{warning}</li>
-                  ))}
-                </ul>
               </section>
             )}
           </div>

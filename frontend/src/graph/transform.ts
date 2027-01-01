@@ -6,6 +6,7 @@ import type {
   GraphNodeType,
   GraphRelationshipType,
 } from '../types/graph';
+import type { ImpactLevel } from '../types/impact';
 import { computeDeterministicLayout, type NodePosition } from './layout';
 
 export interface DependencyNodeData extends Record<string, unknown> {
@@ -15,12 +16,14 @@ export interface DependencyNodeData extends Record<string, unknown> {
   isDimmed: boolean;
   incomingCount: number;
   outgoingCount: number;
+  impactLevel: ImpactLevel | null;
 }
 
 export interface DependencyEdgeData extends Record<string, unknown> {
   graphEdge: GraphEdge;
   isHighlighted: boolean;
   isDimmed: boolean;
+  isImpactEdge: boolean;
 }
 
 export type DependencyFlowNode = Node<DependencyNodeData, 'dependencyNode'>;
@@ -32,6 +35,7 @@ export interface GraphFilterOptions {
   selectedNodeId: string | null;
   selectedEdgeId: string | null;
   focusMode: boolean;
+  impactByNodeId?: ReadonlyMap<string, ImpactLevel> | null;
 }
 
 export interface TransformedGraph {
@@ -71,7 +75,6 @@ export function filterBackendGraph(
 ): { visibleNodes: GraphNode[]; visibleEdges: GraphEdge[] } {
   const normalizedQuery = options.searchQuery.trim().toLowerCase();
 
-  // Step 1: Apply node-type filter and search filter.
   let candidateNodes = graph.nodes.filter((node) => {
     if (!options.visibleTypes.has(node.type)) {
       return false;
@@ -85,7 +88,6 @@ export function filterBackendGraph(
     );
   });
 
-  // Step 2: If focus mode is enabled with an active node selection, narrow to selected + 1-hop neighbours.
   if (options.focusMode && options.selectedNodeId) {
     const selectedId = options.selectedNodeId;
     const neighborIds = new Set<string>([selectedId]);
@@ -126,7 +128,6 @@ export function buildReactFlowGraph(
 ): TransformedGraph {
   const { visibleNodes, visibleEdges } = filterBackendGraph(graph, options);
 
-  // Compute incoming/outgoing counts across the full graph for accurate node badges.
   const incomingCounts = new Map<string, number>();
   const outgoingCounts = new Map<string, number>();
   for (const edge of graph.edges) {
@@ -134,10 +135,11 @@ export function buildReactFlowGraph(
     incomingCounts.set(edge.target, (incomingCounts.get(edge.target) ?? 0) + 1);
   }
 
-  // Determine highlight sets based on current node or edge selection.
   const highlightedNodeIds = new Set<string>();
   const highlightedEdgeIds = new Set<string>();
   const hasSelection = Boolean(options.selectedNodeId || options.selectedEdgeId);
+  const impactMap = options.impactByNodeId ?? null;
+  const hasImpactOverlay = Boolean(impactMap && impactMap.size > 0);
 
   if (options.selectedNodeId) {
     highlightedNodeIds.add(options.selectedNodeId);
@@ -162,8 +164,17 @@ export function buildReactFlowGraph(
   const flowNodes: DependencyFlowNode[] = visibleNodes.map((node) => {
     const isSelected = node.id === options.selectedNodeId;
     const isNeighbor = !isSelected && highlightedNodeIds.has(node.id);
-    const isDimmed = hasSelection && !highlightedNodeIds.has(node.id);
-    const position = existingPositions?.get(node.id) ?? computedLayout.get(node.id) ?? { x: 0, y: 0 };
+    const impactLevel = impactMap?.get(node.id) ?? null;
+
+    let isDimmed = false;
+    if (hasSelection) {
+      isDimmed = !highlightedNodeIds.has(node.id);
+    } else if (hasImpactOverlay) {
+      isDimmed = impactLevel === null;
+    }
+
+    const position =
+      existingPositions?.get(node.id) ?? computedLayout.get(node.id) ?? { x: 0, y: 0 };
 
     return {
       id: node.id,
@@ -177,15 +188,28 @@ export function buildReactFlowGraph(
         isDimmed,
         incomingCount: incomingCounts.get(node.id) ?? 0,
         outgoingCount: outgoingCounts.get(node.id) ?? 0,
+        impactLevel,
       },
     };
   });
 
   const flowEdges: DependencyFlowEdge[] = visibleEdges.map((edge) => {
     const isHighlighted = highlightedEdgeIds.has(edge.id);
-    const isDimmed = hasSelection && !isHighlighted;
+    const isImpactEdge = Boolean(
+      hasImpactOverlay && impactMap?.has(edge.source) && impactMap?.has(edge.target),
+    );
+    const isDimmed = hasSelection
+      ? !isHighlighted
+      : hasImpactOverlay
+        ? !isImpactEdge
+        : false;
+
     const styleConfig = EDGE_STYLE_BY_RELATIONSHIP[edge.relationship];
-    const stroke = isHighlighted ? styleConfig.highlightStroke : styleConfig.stroke;
+    const stroke = isHighlighted
+      ? styleConfig.highlightStroke
+      : isImpactEdge && edge.relationship === 'IMPORTS'
+        ? '#fbbf24'
+        : styleConfig.stroke;
 
     return {
       id: edge.id,
@@ -193,13 +217,14 @@ export function buildReactFlowGraph(
       target: edge.target,
       type: 'smoothstep',
       selected: edge.id === options.selectedEdgeId,
-      animated: isHighlighted && edge.relationship === 'IMPORTS',
-      zIndex: isHighlighted ? 10 : 1,
+      animated: (isHighlighted || isImpactEdge) && edge.relationship === 'IMPORTS',
+      zIndex: isHighlighted ? 12 : isImpactEdge ? 8 : 1,
       style: {
         stroke,
-        strokeWidth: isHighlighted ? styleConfig.strokeWidth + 0.8 : styleConfig.strokeWidth,
+        strokeWidth:
+          isHighlighted || isImpactEdge ? styleConfig.strokeWidth + 0.7 : styleConfig.strokeWidth,
         strokeDasharray: styleConfig.strokeDasharray,
-        opacity: isDimmed ? 0.16 : isHighlighted ? 1 : 0.72,
+        opacity: isDimmed ? 0.14 : isHighlighted || isImpactEdge ? 1 : 0.72,
         transition: 'opacity 140ms ease, stroke 140ms ease',
       },
       markerEnd: {
@@ -212,6 +237,7 @@ export function buildReactFlowGraph(
         graphEdge: edge,
         isHighlighted,
         isDimmed,
+        isImpactEdge,
       },
     };
   });

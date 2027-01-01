@@ -1,4 +1,5 @@
 import type { DependencyGraphResponse, GraphNodeType } from '../types/graph';
+import type { ImpactAnalysisResponse } from '../types/impact';
 
 const NODE_TYPES: GraphNodeType[] = ['Module', 'Class', 'Function', 'Method'];
 
@@ -16,6 +17,8 @@ interface GraphToolbarProps {
   onToggleFocusMode: () => void;
   onClearSelection: () => void;
   onResetView: () => void;
+  impactResult: ImpactAnalysisResponse | null;
+  onClearImpact: () => void;
 }
 
 function getTypeCount(graphResult: DependencyGraphResponse, type: GraphNodeType): number {
@@ -45,6 +48,8 @@ export function GraphToolbar({
   onToggleFocusMode,
   onClearSelection,
   onResetView,
+  impactResult,
+  onClearImpact,
 }: GraphToolbarProps) {
   return (
     <div className="cs-graph-toolbar" role="toolbar" aria-label="Graph controls">
@@ -93,6 +98,17 @@ export function GraphToolbar({
         </div>
 
         <div className="cs-toolbar-actions">
+          {impactResult && (
+            <button
+              type="button"
+              className="cs-tool-btn cs-tool-btn--impact"
+              onClick={onClearImpact}
+              title="Clear change impact highlighting and return to normal graph view"
+            >
+              Clear Impact
+            </button>
+          )}
+
           <button
             type="button"
             className={`cs-tool-btn ${focusMode ? 'cs-tool-btn--active' : ''}`}
@@ -128,6 +144,14 @@ export function GraphToolbar({
         <span>
           Showing <strong>{visibleNodeCount}</strong> / {graphResult.summary.total_nodes} nodes ·{' '}
           <strong>{visibleEdgeCount}</strong> / {graphResult.summary.total_edges} edges
+          {impactResult && (
+            <span className="cs-impact-toolbar-summary">
+              {' '}
+              · Impact: {impactResult.summary.changed_component_count} changed,{' '}
+              {impactResult.summary.direct_affected_count} direct,{' '}
+              {impactResult.summary.indirect_affected_count} indirect
+            </span>
+          )}
         </span>
         <span className="cs-edge-legend" aria-label="Relationship legend">
           <span className="cs-legend-item">

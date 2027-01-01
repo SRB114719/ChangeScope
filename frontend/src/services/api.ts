@@ -1,4 +1,5 @@
 import type { DependencyGraphResponse } from '../types/graph';
+import type { ImpactAnalysisResponse } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
 
 async function postJson<T>(url: string, body: unknown, fallbackErrorPrefix: string): Promise<T> {
@@ -39,5 +40,25 @@ export async function generateDependencyGraph(path: string): Promise<DependencyG
     '/api/repositories/graph',
     { path },
     'Dependency graph generation failed',
+  );
+}
+
+export async function analyzeRepositoryImpact(
+  path: string,
+  baseRef?: string,
+  targetRef?: string,
+): Promise<ImpactAnalysisResponse> {
+  const payload: { path: string; base_ref?: string; target_ref?: string } = { path };
+  if (baseRef && baseRef.trim()) {
+    payload.base_ref = baseRef.trim();
+  }
+  if (targetRef && targetRef.trim()) {
+    payload.target_ref = targetRef.trim();
+  }
+
+  return postJson<ImpactAnalysisResponse>(
+    '/api/repositories/impact',
+    payload,
+    'Change impact analysis failed',
   );
 }

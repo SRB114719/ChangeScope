@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { DependencyFlowNode } from '../graph/transform';
 import type { GraphNodeType } from '../types/graph';
+import type { ImpactLevel } from '../types/impact';
 
 const TYPE_CLASS_MAP: Record<GraphNodeType, string> = {
   Module: 'cs-node--module',
@@ -10,8 +11,23 @@ const TYPE_CLASS_MAP: Record<GraphNodeType, string> = {
   Method: 'cs-node--method',
 };
 
+const IMPACT_CLASS_MAP: Record<ImpactLevel, string> = {
+  Changed: 'cs-node--impact-changed',
+  Direct: 'cs-node--impact-direct',
+  Indirect: 'cs-node--impact-indirect',
+};
+
 function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
-  const { graphNode, isSelected, isNeighbor, isDimmed, incomingCount, outgoingCount } = data;
+  const {
+    graphNode,
+    isSelected,
+    isNeighbor,
+    isDimmed,
+    incomingCount,
+    outgoingCount,
+    impactLevel,
+  } = data;
+
   const secondaryLabel =
     graphNode.type === 'Module'
       ? graphNode.relative_path
@@ -20,6 +36,7 @@ function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
   const classNames = [
     'cs-node',
     TYPE_CLASS_MAP[graphNode.type],
+    impactLevel ? IMPACT_CLASS_MAP[impactLevel] : '',
     isSelected ? 'cs-node--selected' : '',
     isNeighbor ? 'cs-node--neighbor' : '',
     isDimmed ? 'cs-node--dimmed' : '',
@@ -32,10 +49,18 @@ function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
       <Handle type="target" position={Position.Left} className="cs-node-handle" />
       <div className="cs-node-header">
         <span className="cs-node-type">{graphNode.type}</span>
-        {(incomingCount > 0 || outgoingCount > 0) && (
-          <span className="cs-node-degree" aria-label="Incoming and outgoing relationships">
-            {incomingCount}↓ {outgoingCount}↑
+        {impactLevel ? (
+          <span
+            className={`cs-node-impact-pill cs-node-impact-pill--${impactLevel.toLowerCase()}`}
+          >
+            {impactLevel}
           </span>
+        ) : (
+          (incomingCount > 0 || outgoingCount > 0) && (
+            <span className="cs-node-degree" aria-label="Incoming and outgoing relationships">
+              {incomingCount}↓ {outgoingCount}↑
+            </span>
+          )
         )}
       </div>
       <div className="cs-node-label">{graphNode.name}</div>

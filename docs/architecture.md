@@ -7,22 +7,26 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 ```text
 +--------------------------------------------------+
 |             Frontend (React + Vite)              |
-|  Left: Repository Explorer (Scan & Graph Trigger)|
+|  Left: Repository Explorer (Scan, Graph, Impact) |
 |  Centre: Interactive Graph Canvas (React Flow)   |
-|  Right: Context & Analysis Inspector (Stats)     |
+|  Right: Context & Analysis Inspector (Paths)     |
 +------------------------+-------------------------+
                          | HTTP / JSON (/api/*)
                          v
 +--------------------------------------------------+
 |              Backend (FastAPI)                   |
-|  API Layer:      app/api/ (health, scan, graph)  |
+|  API Layer:      app/api/ (health, scan, graph,  |
+|                  impact)                         |
 |  Analysis Layer: app/analysis/                   |
 |    - scanner.py          (M2 file discovery)     |
 |    - ast_extractor.py    (M3 Python AST parsing) |
 |    - import_resolver.py  (M3 import resolution)  |
 |    - graph_builder.py    (M3 NetworkX graph)     |
+|    - git_analyzer.py     (M5 safe Git diffing)   |
+|    - change_extractor.py (M5 AST change diff)    |
+|    - impact_analyzer.py  (M5 impact traversal)   |
 |  Configuration:  app/core/config.py              |
-|  Future Modules: impact & test recommendation    |
+|  Future Modules: regression test recommendations |
 +--------------------------------------------------+
 ```
 
@@ -53,14 +57,17 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
   - `app/api/health.py` exposes `GET /api/health` for liveness verification.
   - `app/api/scan.py` exposes `POST /api/repositories/scan` for repository discovery.
   - `app/api/graph.py` exposes `POST /api/repositories/graph` returning typed graph nodes, edges, summary statistics, external imports, and unresolved imports.
+  - `app/api/impact.py` exposes `POST /api/repositories/impact` returning Git metadata, changed files/symbols, affected components classified as `Changed`, `Direct`, or `Indirect`, dependency paths, and uncertain cases.
 - **Analysis pipeline (`app/analysis/`):**
   - `scanner.py` (M2): Recursively discovers Python files and packages using centralised exclusions (`ScanConfig`) and safe path validation.
   - `ast_extractor.py` (M3): Uses Python's standard-library `ast` module to extract classes (including nested classes), functions, methods, `import` / `from ... import` statements, relative import levels, and line numbers while handling syntax errors gracefully.
   - `import_resolver.py` (M3): Resolves absolute and relative imports against the scanned repository module index, separating internal dependencies from standard-library, third-party, and unresolved imports.
   - `graph_builder.py` (M3): Constructs a deterministic NetworkX `MultiDiGraph` with stable node IDs (`Module`, `Class`, `Function`, `Method`) and deduplicated directed relationships (`IMPORTS`, `DEFINES`, `CONTAINS`).
-- **Planned extensions (M4+):**
-  - Interactive React Flow graph visualisation and layout in the frontend.
-  - Change-impact propagation and regression test recommendation endpoints.
+  - `git_analyzer.py` (M5): Runs safe non-shell `git` subprocess calls with strict reference validation to compare working tree vs `HEAD` or two explicit commits/references (detecting added, modified, deleted, and renamed files and unified diff line ranges).
+  - `change_extractor.py` (M5): Compares baseline and current Python ASTs structurally (accounting for line shifts) to identify added, modified, deleted, and renamed classes/functions/methods while explicitly reporting uncertain matches and parse errors.
+  - `impact_analyzer.py` (M5): Reuses M2 and M3 to trace reverse dependencies from changed anchors, preventing infinite loops on cycles, preserving multiple dependency paths, and explaining why each component is potentially affected without claiming confirmed runtime defects.
+- **Planned extensions (M6+):**
+  - Regression test mapping and recommendation endpoints.
   - Optional SQLite persistence only if caching or historical analysis is required.
 
 ## Testing Strategy
