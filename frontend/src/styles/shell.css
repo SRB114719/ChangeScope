@@ -1,0 +1,147 @@
+.cs-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background-color: var(--bg-canvas);
+}
+
+.cs-topbar {
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.cs-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cs-brand-mark {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-lavender));
+  box-shadow: 0 0 12px var(--glow-cyan);
+}
+
+.cs-brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.cs-brand-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-cyan);
+  background-color: var(--glow-cyan);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.cs-topbar-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.cs-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--sidebar-left-width) 1fr var(--sidebar-right-width);
+}
+
+.cs-panel {
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-surface);
+  min-height: 0;
+}
+
+.cs-panel--left {
+  border-right: 1px solid var(--border-subtle);
+}
+
+.cs-panel--right {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.cs-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cs-panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.cs-panel-body {
+  flex: 1;
+  padding: 16px 14px;
+  overflow-y: auto;
+}
+
+.cs-empty-note {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.cs-canvas-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background:
+    radial-gradient(circle at 30% 25%, var(--glow-cyan), transparent 45%),
+    radial-gradient(circle at 75% 75%, var(--glow-lavender), transparent 45%),
+    var(--bg-canvas);
+}
+
+.cs-canvas-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  padding: 24px;
+}
+
+.cs-canvas-card {
+  max-width: 400px;
+  text-align: center;
+  padding: 20px 24px;
+  border-radius: var(--radius-md);
+  background-color: rgba(12, 18, 34, 0.84);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+}
+
+.cs-canvas-card h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.cs-canvas-card p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
