@@ -1,0 +1,488 @@
+/* Custom React Flow Dependency Node */
+.cs-node {
+  width: 228px;
+  min-height: 64px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background-color: rgba(12, 18, 34, 0.94);
+  border: 1px solid var(--border-subtle);
+  border-left-width: 3px;
+  color: var(--text-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease,
+    transform 140ms ease;
+  cursor: pointer;
+}
+
+.cs-node:hover {
+  border-color: var(--border-strong);
+  background-color: rgba(18, 26, 47, 0.98);
+}
+
+.cs-node--module {
+  border-left-color: var(--accent-cyan);
+}
+
+.cs-node--class {
+  border-left-color: var(--accent-lavender);
+}
+
+.cs-node--function {
+  border-left-color: var(--accent-blue);
+}
+
+.cs-node--method {
+  border-left-color: var(--accent-violet);
+}
+
+.cs-node--selected {
+  background-color: var(--bg-elevated);
+}
+
+.cs-node--module.cs-node--selected {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 0 20px var(--glow-cyan);
+}
+
+.cs-node--class.cs-node--selected {
+  border-color: var(--accent-lavender);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.35), 0 0 20px var(--glow-lavender);
+}
+
+.cs-node--function.cs-node--selected {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.35), 0 0 20px var(--glow-blue);
+}
+
+.cs-node--method.cs-node--selected {
+  border-color: var(--accent-violet);
+  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.35), 0 0 20px var(--glow-violet);
+}
+
+.cs-node--neighbor {
+  border-color: var(--border-strong);
+  background-color: rgba(18, 26, 47, 0.96);
+}
+
+.cs-node--dimmed {
+  opacity: 0.24;
+}
+
+.cs-node-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.cs-node-type {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.cs-node--module .cs-node-type {
+  color: var(--accent-cyan);
+}
+
+.cs-node--class .cs-node-type {
+  color: var(--accent-lavender);
+}
+
+.cs-node--function .cs-node-type {
+  color: var(--accent-blue);
+}
+
+.cs-node--method .cs-node-type {
+  color: var(--accent-violet);
+}
+
+.cs-node-degree {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.cs-node-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-node-sublabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.cs-node-handle {
+  width: 6px !important;
+  height: 6px !important;
+  background-color: var(--border-strong) !important;
+  border: 1px solid var(--bg-canvas) !important;
+}
+
+/* Floating Graph Toolbar */
+.cs-graph-toolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background-color: rgba(12, 18, 34, 0.88);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.cs-graph-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cs-search-box {
+  position: relative;
+  flex: 1 1 180px;
+  min-width: 150px;
+  max-width: 260px;
+}
+
+.cs-search-input {
+  width: 100%;
+  padding: 5px 24px 5px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  outline: none;
+}
+
+.cs-search-input:focus {
+  border-color: var(--accent-cyan);
+}
+
+.cs-search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.cs-search-clear:hover {
+  color: var(--text-primary);
+}
+
+.cs-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.cs-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: rgba(7, 11, 20, 0.65);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.cs-filter-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.cs-filter-pill--active {
+  color: var(--text-primary);
+  background-color: var(--bg-elevated);
+}
+
+.cs-filter-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+
+.cs-filter-pill--active .cs-filter-dot {
+  opacity: 1;
+}
+
+.cs-filter-pill--module .cs-filter-dot {
+  background-color: var(--accent-cyan);
+}
+
+.cs-filter-pill--module.cs-filter-pill--active {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.cs-filter-pill--class .cs-filter-dot {
+  background-color: var(--accent-lavender);
+}
+
+.cs-filter-pill--class.cs-filter-pill--active {
+  border-color: rgba(167, 139, 250, 0.45);
+}
+
+.cs-filter-pill--function .cs-filter-dot {
+  background-color: var(--accent-blue);
+}
+
+.cs-filter-pill--function.cs-filter-pill--active {
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.cs-filter-pill--method .cs-filter-dot {
+  background-color: var(--accent-violet);
+}
+
+.cs-filter-pill--method.cs-filter-pill--active {
+  border-color: rgba(139, 92, 246, 0.45);
+}
+
+.cs-filter-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.cs-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.cs-tool-btn {
+  padding: 4px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+
+.cs-tool-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background-color: var(--bg-hover);
+}
+
+.cs-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cs-tool-btn--active {
+  border-color: rgba(56, 189, 248, 0.55);
+  background-color: var(--glow-cyan);
+  color: var(--accent-cyan);
+}
+
+.cs-graph-toolbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.cs-graph-toolbar-meta strong {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.cs-edge-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+}
+
+.cs-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cs-legend-line {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top-width: 1.5px;
+}
+
+.cs-legend-line--imports {
+  border-top-style: solid;
+  border-top-color: var(--accent-cyan);
+}
+
+.cs-legend-line--defines {
+  border-top-style: dashed;
+  border-top-color: var(--accent-lavender);
+}
+
+.cs-legend-line--contains {
+  border-top-style: dotted;
+  border-top-color: var(--accent-violet);
+}
+
+/* Interactive empty overlay */
+.cs-canvas-overlay--interactive {
+  pointer-events: auto;
+}
+
+.cs-canvas-card--error {
+  border-color: rgba(251, 113, 133, 0.4);
+}
+
+.cs-button--compact {
+  margin-top: 12px;
+  padding: 6px 12px;
+}
+
+/* React Flow MiniMap dark styling */
+.react-flow__minimap {
+  background-color: rgba(12, 18, 34, 0.9) !important;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* Inspector Badges & Dependency Lists */
+.cs-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cs-type-badge--module {
+  color: var(--accent-cyan);
+  background-color: var(--glow-cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.cs-type-badge--class {
+  color: var(--accent-lavender);
+  background-color: var(--glow-lavender);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.cs-type-badge--function {
+  color: var(--accent-blue);
+  background-color: var(--glow-blue);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.cs-type-badge--method {
+  color: var(--accent-violet);
+  background-color: var(--glow-violet);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+}
+
+.cs-type-badge--edge {
+  color: var(--accent-cyan);
+  background-color: var(--glow-cyan);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.cs-inspector-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cs-dep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cs-dep-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.cs-dep-item:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-hover);
+}
+
+.cs-dep-name {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-dep-rel {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}

@@ -4,7 +4,7 @@ ChangeScope is a browser-based developer intelligence platform that analyses sof
 
 ## Project Status
 
-**Milestone 3 (M3): Dependency Graph Engine** — Builds on M1 and M2 with a Python AST static-analysis engine (`backend/app/analysis/ast_extractor.py`), internal/external/unresolved import resolver (`backend/app/analysis/import_resolver.py`), NetworkX directed graph builder (`backend/app/analysis/graph_builder.py`), `POST /api/repositories/graph` API endpoint, comprehensive Pytest coverage, and frontend graph-generation controls and statistics. Interactive React Flow graph visualisation (M4) and change-impact analysis are scheduled for subsequent milestones.
+**Milestone 4 (M4): Interactive Dependency Graph Visualization** — Turns the M3 static dependency graph into an interactive React Flow (`@xyflow/react`) visualisation with deterministic Dagre layered layout, distinct visual identities for `Module` (cyan), `Class` (lavender), `Function` (blue), and `Method` (violet) nodes, directional `IMPORTS` / `DEFINES` / `CONTAINS` edges, search, node-type filtering, neighbourhood highlighting, focus mode, and a rich Context & Analysis inspector. Change-impact analysis and regression test recommendations are scheduled for subsequent milestones.
 
 ## Repository Structure
 
@@ -21,10 +21,17 @@ ChangeScope/
 
 ## Technology Stack
 
-- **Frontend:** React, TypeScript, Vite, React Flow (`@xyflow/react`), Modern CSS
+- **Frontend:** React, TypeScript, Vite, React Flow (`@xyflow/react`), Dagre (`@dagrejs/dagre`), Modern CSS
 - **Backend:** Python, FastAPI, Uvicorn, NetworkX, Python AST (standard library)
 - **Testing:** Pytest (`httpx` + FastAPI `TestClient`) for backend; frontend testing tools to be added when needed
 - **Storage:** SQLite only if and when persistence is required
+
+## Interactive Graph Features (M4)
+
+- **Layered Automatic Layout:** Deterministic left-to-right hierarchical layout via Dagre, handling connected components, disconnected modules, and isolated nodes cleanly.
+- **Typed Nodes & Relationships:** Colour-coded custom nodes (`Module`, `Class`, `Function`, `Method`) with directional arrows distinguishing `IMPORTS`, `DEFINES`, and `CONTAINS` relationships.
+- **Interactive Exploration:** Pan, zoom, minimap, fit-to-view, node dragging, search by name/qualified name, node-type filters, selection highlighting, focus mode (selected node + immediate neighbours), and reset view.
+- **Context & Analysis Inspector:** Inspects selected node metadata, incoming/outgoing dependencies (clickable to navigate), and selected edge details (relationship type, endpoints, source lines, imported symbols).
 
 ## Local Setup
 

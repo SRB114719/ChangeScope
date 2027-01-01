@@ -4,6 +4,7 @@ import '@xyflow/react/dist/style.css';
 import './styles/tokens.css';
 import './styles/global.css';
 import './styles/shell.css';
+import './styles/graph.css';
 import { App } from './App';
 
 const rootElement = document.getElementById('root');

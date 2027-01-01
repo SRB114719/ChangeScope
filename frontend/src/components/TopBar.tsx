@@ -8,7 +8,7 @@ export function TopBar({ repositoryName }: TopBarProps) {
       <div className="cs-brand">
         <span className="cs-brand-mark" aria-hidden="true" />
         <span className="cs-brand-name">ChangeScope</span>
-        <span className="cs-brand-tag">M3 Graph Engine</span>
+        <span className="cs-brand-tag">M4 Graph UI</span>
       </div>
       <div className="cs-topbar-meta">
         {repositoryName ? `Repository: ${repositoryName}` : 'Developer Intelligence Platform'}
