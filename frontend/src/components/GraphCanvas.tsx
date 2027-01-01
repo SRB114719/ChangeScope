@@ -14,11 +14,13 @@ import {
   buildReactFlowGraph,
   type DependencyFlowEdge,
   type DependencyFlowNode,
+  type NodeTestStatus,
 } from '../graph/transform';
 import type { NodePosition } from '../graph/layout';
 import type { DependencyGraphResponse, GraphNodeType } from '../types/graph';
 import type { ImpactAnalysisResponse, ImpactLevel } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
+import type { TestImpactResponse } from '../types/testImpact';
 import { DependencyNode } from './DependencyNode';
 import { GraphToolbar } from './GraphToolbar';
 
@@ -48,6 +50,7 @@ interface GraphCanvasProps {
   impactResult: ImpactAnalysisResponse | null;
   isAnalyzingImpact: boolean;
   onClearImpact: () => void;
+  testImpactResult: TestImpactResponse | null;
   visibleTypes: ReadonlySet<GraphNodeType>;
   onToggleType: (type: GraphNodeType) => void;
   searchQuery: string;
@@ -70,6 +73,7 @@ function GraphCanvasInner({
   impactResult,
   isAnalyzingImpact,
   onClearImpact,
+  testImpactResult,
   visibleTypes,
   onToggleType,
   searchQuery,
@@ -101,6 +105,22 @@ function GraphCanvasInner({
     return map;
   }, [impactResult]);
 
+  const testStatusByNodeId = useMemo(() => {
+    if (!testImpactResult) {
+      return null;
+    }
+    const map = new Map<string, NodeTestStatus>();
+    for (const m of testImpactResult.mappings) {
+      map.set(m.component_node_id, 'mapped');
+    }
+    for (const u of testImpactResult.unmapped_components) {
+      if (!map.has(u.node_id)) {
+        map.set(u.node_id, 'unmapped');
+      }
+    }
+    return map;
+  }, [testImpactResult]);
+
   const transformed = useMemo(() => {
     if (!graphResult) {
       return null;
@@ -114,6 +134,7 @@ function GraphCanvasInner({
         selectedEdgeId,
         focusMode,
         impactByNodeId,
+        testStatusByNodeId,
       },
       draggedPositionsRef.current,
     );
@@ -126,6 +147,7 @@ function GraphCanvasInner({
     selectedEdgeId,
     focusMode,
     impactByNodeId,
+    testStatusByNodeId,
     layoutVersion,
   ]);
 

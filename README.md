@@ -4,7 +4,7 @@ ChangeScope is a browser-based developer intelligence platform that analyses sof
 
 ## Project Status
 
-**Milestone 5 (M5): Git Change Impact Analysis** — Adds evidence-backed Git change impact analysis on top of the M1–M4 scanner, dependency graph engine, and interactive React Flow visualisation. Detects uncommitted changes against `HEAD` or diffs two explicit Git references, identifies AST-level symbol changes (accounting for line shifts and flagging uncertain matches), traces direct and transitive dependants with preserved dependency paths, and highlights `Changed`, `Direct`, and `Indirect` components directly on the graph. Regression test recommendation is scheduled for M6.
+**Milestone 6 (M6): Test Impact Intelligence** — Completes the core ChangeScope developer intelligence workflow (M1–M6): repository scanning, static AST dependency graph engine, interactive React Flow visualisation, Git change impact analysis, and static test impact intelligence. Discovers pytest and unittest tests, builds evidence-backed test-to-code mappings (keeping direct symbol references, module imports, and filename heuristics strictly separate), recommends targeted regression tests (`Directly relevant`, `Related`, `Potentially relevant`), and highlights affected components with no discovered test mappings.
 
 ## Repository Structure
 
@@ -88,6 +88,17 @@ Content-Type: application/json
   "path": "C:\\path\\to\\your\\git-python-repo",
   "base_ref": "HEAD~1",
   "target_ref": "HEAD"
+}
+```
+
+Recommend targeted regression tests and identify potential testing gaps:
+
+```text
+POST http://127.0.0.1:8000/api/repositories/test-impact
+Content-Type: application/json
+
+{
+  "path": "C:\\path\\to\\your\\git-python-repo"
 }
 ```
 

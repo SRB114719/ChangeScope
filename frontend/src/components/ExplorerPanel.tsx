@@ -1,6 +1,7 @@
 import type { FormEvent } from 'react';
 import type { ImpactAnalysisResponse } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
+import type { RecommendationCategory, TestImpactResponse } from '../types/testImpact';
 
 interface ExplorerPanelProps {
   repoPath: string;
@@ -23,8 +24,34 @@ interface ExplorerPanelProps {
   isAnalyzingImpact: boolean;
   impactError: string | null;
   impactResult: ImpactAnalysisResponse | null;
+  onAnalyzeTestImpact: () => void;
+  isAnalyzingTests: boolean;
+  testImpactError: string | null;
+  testImpactResult: TestImpactResponse | null;
+  selectedTestId: string | null;
+  onSelectTest: (testId: string) => void;
   selectedNodeId: string | null;
   onSelectNode: (nodeId: string) => void;
+}
+
+function categoryBadgeClass(category: RecommendationCategory): string {
+  if (category === 'Directly relevant') {
+    return 'cs-rec-tag--direct';
+  }
+  if (category === 'Related') {
+    return 'cs-rec-tag--related';
+  }
+  return 'cs-rec-tag--potential';
+}
+
+function shortCategoryLabel(category: RecommendationCategory): string {
+  if (category === 'Directly relevant') {
+    return 'Direct';
+  }
+  if (category === 'Related') {
+    return 'Related';
+  }
+  return 'Potential';
 }
 
 export function ExplorerPanel({
@@ -48,10 +75,16 @@ export function ExplorerPanel({
   isAnalyzingImpact,
   impactError,
   impactResult,
+  onAnalyzeTestImpact,
+  isAnalyzingTests,
+  testImpactError,
+  testImpactResult,
+  selectedTestId,
+  onSelectTest,
   selectedNodeId,
   onSelectNode,
 }: ExplorerPanelProps) {
-  const isBusy = isScanning || isGeneratingGraph || isAnalyzingImpact;
+  const isBusy = isScanning || isGeneratingGraph || isAnalyzingImpact || isAnalyzingTests;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -111,8 +144,8 @@ export function ExplorerPanel({
 
             <div className="cs-impact-box">
               <div className="cs-impact-box-header">
-                <span className="cs-field-label">Git Change Impact</span>
-                {impactResult && (
+                <span className="cs-field-label">Git Impact &amp; Tests</span>
+                {(impactResult || testImpactResult) && (
                   <button
                     type="button"
                     className="cs-link-btn"
@@ -143,18 +176,34 @@ export function ExplorerPanel({
                   disabled={isBusy}
                 />
               </div>
-              <button
-                type="button"
-                className="cs-button cs-button--impact"
-                onClick={onAnalyzeImpact}
-                disabled={isBusy}
-              >
-                {isAnalyzingImpact ? 'Analyzing Changes…' : 'Analyze Git Changes'}
-              </button>
+              <div className="cs-action-stack">
+                <button
+                  type="button"
+                  className="cs-button cs-button--impact"
+                  onClick={onAnalyzeImpact}
+                  disabled={isBusy}
+                >
+                  {isAnalyzingImpact ? 'Analyzing Changes…' : 'Analyze Git Changes'}
+                </button>
+                <button
+                  type="button"
+                  className="cs-button cs-button--tests"
+                  onClick={onAnalyzeTestImpact}
+                  disabled={isBusy}
+                >
+                  {isAnalyzingTests ? 'Analyzing Tests…' : 'Recommend Tests'}
+                </button>
+              </div>
 
               {impactError && (
                 <div className="cs-alert cs-alert--error" role="alert">
                   {impactError}
+                </div>
+              )}
+
+              {testImpactError && (
+                <div className="cs-alert cs-alert--error" role="alert">
+                  {testImpactError}
                 </div>
               )}
 
@@ -185,7 +234,7 @@ export function ExplorerPanel({
                     <p className="cs-empty-note">No changed or affected Python components found.</p>
                   ) : (
                     <ul className="cs-impact-list" aria-label="Affected components">
-                      {impactResult.affected_components.slice(0, 25).map((comp) => (
+                      {impactResult.affected_components.slice(0, 20).map((comp) => (
                         <li key={comp.node_id}>
                           <button
                             type="button"
@@ -205,6 +254,81 @@ export function ExplorerPanel({
                         </li>
                       ))}
                     </ul>
+                  )}
+                </div>
+              )}
+
+              {testImpactResult && (
+                <div className="cs-impact-summary-block">
+                  <span className="cs-field-label">Recommended Tests</span>
+                  <div className="cs-stats-grid">
+                    <div className="cs-stat">
+                      <span className="cs-stat-value">{testImpactResult.summary.total_tests}</span>
+                      <span className="cs-stat-label">Tests</span>
+                    </div>
+                    <div className="cs-stat cs-stat--tests">
+                      <span className="cs-stat-value">
+                        {testImpactResult.summary.recommended_test_count}
+                      </span>
+                      <span className="cs-stat-label">Recs</span>
+                    </div>
+                    <div className="cs-stat cs-stat--changed">
+                      <span className="cs-stat-value">
+                        {testImpactResult.summary.unmapped_component_count}
+                      </span>
+                      <span className="cs-stat-label">Gaps</span>
+                    </div>
+                  </div>
+
+                  {testImpactResult.recommended_tests.length === 0 ? (
+                    <p className="cs-empty-note">No regression tests recommended for current diff.</p>
+                  ) : (
+                    <ul className="cs-impact-list" aria-label="Recommended regression tests">
+                      {testImpactResult.recommended_tests.slice(0, 20).map((rec) => (
+                        <li key={rec.test_id}>
+                          <button
+                            type="button"
+                            className={`cs-impact-item ${
+                              rec.test_id === selectedTestId ? 'cs-file-item--selected' : ''
+                            }`}
+                            onClick={() => onSelectTest(rec.test_id)}
+                            title={`${rec.relative_path}:${rec.line_number}`}
+                          >
+                            <span className="cs-dep-name">{rec.qualified_name}</span>
+                            <span
+                              className={`cs-impact-tag ${categoryBadgeClass(rec.category)}`}
+                            >
+                              {shortCategoryLabel(rec.category)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {testImpactResult.unmapped_components.length > 0 && (
+                    <>
+                      <span className="cs-field-label">
+                        Unmapped Components ({testImpactResult.unmapped_components.length})
+                      </span>
+                      <ul className="cs-impact-list" aria-label="Components without mapped tests">
+                        {testImpactResult.unmapped_components.slice(0, 12).map((gap) => (
+                          <li key={gap.node_id}>
+                            <button
+                              type="button"
+                              className={`cs-impact-item ${
+                                gap.node_id === selectedNodeId ? 'cs-file-item--selected' : ''
+                              }`}
+                              onClick={() => onSelectNode(gap.node_id)}
+                              title={gap.reason}
+                            >
+                              <span className="cs-dep-name">{gap.qualified_name}</span>
+                              <span className="cs-impact-tag cs-impact-tag--changed">Gap</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
                   )}
                 </div>
               )}
@@ -254,7 +378,7 @@ export function ExplorerPanel({
         {!isScanning && !scanResult && !error && (
           <p className="cs-empty-note">
             Enter a local Python repository path above to discover its packages, modules, and
-            analyse Git change impact.
+            analyse Git &amp; test impact.
           </p>
         )}
       </div>

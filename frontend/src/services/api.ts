@@ -1,6 +1,7 @@
 import type { DependencyGraphResponse } from '../types/graph';
 import type { ImpactAnalysisResponse } from '../types/impact';
 import type { RepositoryScanResponse } from '../types/repository';
+import type { TestImpactResponse } from '../types/testImpact';
 
 async function postJson<T>(url: string, body: unknown, fallbackErrorPrefix: string): Promise<T> {
   const response = await fetch(url, {
@@ -60,5 +61,25 @@ export async function analyzeRepositoryImpact(
     '/api/repositories/impact',
     payload,
     'Change impact analysis failed',
+  );
+}
+
+export async function analyzeTestImpact(
+  path: string,
+  baseRef?: string,
+  targetRef?: string,
+): Promise<TestImpactResponse> {
+  const payload: { path: string; base_ref?: string; target_ref?: string } = { path };
+  if (baseRef && baseRef.trim()) {
+    payload.base_ref = baseRef.trim();
+  }
+  if (targetRef && targetRef.trim()) {
+    payload.target_ref = targetRef.trim();
+  }
+
+  return postJson<TestImpactResponse>(
+    '/api/repositories/test-impact',
+    payload,
+    'Test impact analysis failed',
   );
 }

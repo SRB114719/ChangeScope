@@ -9,6 +9,8 @@ import type {
 import type { ImpactLevel } from '../types/impact';
 import { computeDeterministicLayout, type NodePosition } from './layout';
 
+export type NodeTestStatus = 'mapped' | 'unmapped';
+
 export interface DependencyNodeData extends Record<string, unknown> {
   graphNode: GraphNode;
   isSelected: boolean;
@@ -17,6 +19,7 @@ export interface DependencyNodeData extends Record<string, unknown> {
   incomingCount: number;
   outgoingCount: number;
   impactLevel: ImpactLevel | null;
+  testStatus: NodeTestStatus | null;
 }
 
 export interface DependencyEdgeData extends Record<string, unknown> {
@@ -36,6 +39,7 @@ export interface GraphFilterOptions {
   selectedEdgeId: string | null;
   focusMode: boolean;
   impactByNodeId?: ReadonlyMap<string, ImpactLevel> | null;
+  testStatusByNodeId?: ReadonlyMap<string, NodeTestStatus> | null;
 }
 
 export interface TransformedGraph {
@@ -165,6 +169,7 @@ export function buildReactFlowGraph(
     const isSelected = node.id === options.selectedNodeId;
     const isNeighbor = !isSelected && highlightedNodeIds.has(node.id);
     const impactLevel = impactMap?.get(node.id) ?? null;
+    const testStatus = options.testStatusByNodeId?.get(node.id) ?? null;
 
     let isDimmed = false;
     if (hasSelection) {
@@ -189,6 +194,7 @@ export function buildReactFlowGraph(
         incomingCount: incomingCounts.get(node.id) ?? 0,
         outgoingCount: outgoingCounts.get(node.id) ?? 0,
         impactLevel,
+        testStatus,
       },
     };
   });

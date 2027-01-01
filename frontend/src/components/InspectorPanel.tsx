@@ -1,15 +1,23 @@
 import type { DependencyGraphResponse, GraphEdge, GraphNode } from '../types/graph';
 import type { AffectedComponent, ImpactAnalysisResponse } from '../types/impact';
 import type { PythonFileMetadata, RepositoryScanResponse } from '../types/repository';
+import type {
+  RecommendationCategory,
+  RecommendedTest,
+  TestImpactResponse,
+} from '../types/testImpact';
 
 interface InspectorPanelProps {
   scanResult: RepositoryScanResponse | null;
   selectedFile: PythonFileMetadata | null;
   graphResult: DependencyGraphResponse | null;
   impactResult: ImpactAnalysisResponse | null;
+  testImpactResult: TestImpactResponse | null;
   selectedNodeId: string | null;
   selectedEdgeId: string | null;
+  selectedTestId: string | null;
   onSelectNode: (nodeId: string | null) => void;
+  onSelectTest: (testId: string | null) => void;
   onClearSelection: () => void;
 }
 
@@ -20,25 +28,45 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
+function categoryBadgeClass(category: RecommendationCategory): string {
+  if (category === 'Directly relevant') {
+    return 'cs-rec-tag--direct';
+  }
+  if (category === 'Related') {
+    return 'cs-rec-tag--related';
+  }
+  return 'cs-rec-tag--potential';
+}
+
 export function InspectorPanel({
   scanResult,
   selectedFile,
   graphResult,
   impactResult,
+  testImpactResult,
   selectedNodeId,
   selectedEdgeId,
+  selectedTestId,
   onSelectNode,
+  onSelectTest,
   onClearSelection,
 }: InspectorPanelProps) {
   const nodesById = new Map<string, GraphNode>(
     (graphResult?.nodes ?? []).map((node) => [node.id, node]),
   );
 
+  const selectedTest: RecommendedTest | null =
+    selectedTestId && testImpactResult
+      ? (testImpactResult.recommended_tests.find((t) => t.test_id === selectedTestId) ?? null)
+      : null;
+
   const selectedNode: GraphNode | null =
-    selectedNodeId && graphResult ? (nodesById.get(selectedNodeId) ?? null) : null;
+    !selectedTest && selectedNodeId && graphResult
+      ? (nodesById.get(selectedNodeId) ?? null)
+      : null;
 
   const selectedEdge: GraphEdge | null =
-    selectedEdgeId && graphResult
+    !selectedTest && selectedEdgeId && graphResult
       ? (graphResult.edges.find((edge) => edge.id === selectedEdgeId) ?? null)
       : null;
 
@@ -46,6 +74,16 @@ export function InspectorPanel({
     selectedNodeId && impactResult
       ? (impactResult.affected_components.find((c) => c.node_id === selectedNodeId) ?? null)
       : null;
+
+  const mappedTestsForNode =
+    selectedNode && testImpactResult
+      ? testImpactResult.mappings.filter((m) => m.component_node_id === selectedNode.id)
+      : [];
+
+  const isNodeUnmappedGap =
+    selectedNode && testImpactResult
+      ? testImpactResult.unmapped_components.some((u) => u.node_id === selectedNode.id)
+      : false;
 
   const incomingEdges: GraphEdge[] =
     selectedNode && graphResult
@@ -57,11 +95,13 @@ export function InspectorPanel({
       ? graphResult.edges.filter((edge) => edge.source === selectedNode.id)
       : [];
 
+  const hasAnySelection = Boolean(selectedTest || selectedNode || selectedEdge);
+
   return (
     <aside className="cs-panel cs-panel--right" aria-label="Context and analysis">
       <div className="cs-panel-header">
         <h2 className="cs-panel-title">Context &amp; Analysis</h2>
-        {(selectedNode || selectedEdge) && (
+        {hasAnySelection && (
           <button type="button" className="cs-tool-btn" onClick={onClearSelection}>
             Clear
           </button>
@@ -70,9 +110,72 @@ export function InspectorPanel({
       <div className="cs-panel-body">
         {!scanResult ? (
           <p className="cs-empty-note">
-            Scan a repository, generate its dependency graph, and run Git change impact analysis to
-            inspect affected components and dependency paths.
+            Scan a repository, generate its dependency graph, and run Git &amp; test impact
+            analysis to inspect affected components and recommended regression tests.
           </p>
+        ) : selectedTest ? (
+          <div className="cs-inspector-sections">
+            <section className="cs-inspector-section">
+              <div className="cs-inspector-header-row">
+                <h3 className="cs-section-heading">Recommended Test</h3>
+                <span className={`cs-impact-tag ${categoryBadgeClass(selectedTest.category)}`}>
+                  {selectedTest.category}
+                </span>
+              </div>
+              <dl className="cs-meta-list">
+                <div className="cs-meta-row">
+                  <dt>Test</dt>
+                  <dd className="cs-mono-wrap">{selectedTest.qualified_name}</dd>
+                </div>
+                <div className="cs-meta-row">
+                  <dt>Source Location</dt>
+                  <dd className="cs-mono-wrap">
+                    {selectedTest.relative_path}:{selectedTest.line_number}
+                  </dd>
+                </div>
+                <div className="cs-meta-row">
+                  <dt>Framework / Kind</dt>
+                  <dd>
+                    {selectedTest.framework} · {selectedTest.test_type}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <section className="cs-inspector-section">
+              <h3 className="cs-section-heading">Recommendation Evidence</h3>
+              <ul className="cs-evidence-list">
+                {selectedTest.reasons.map((reason) => (
+                  <li key={reason}>{reason}</li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="cs-inspector-section">
+              <h3 className="cs-section-heading">
+                Associated Components ({selectedTest.associated_node_ids.length})
+              </h3>
+              <ul className="cs-dep-list">
+                {selectedTest.associated_node_ids.map((nodeId) => {
+                  const node = nodesById.get(nodeId);
+                  return (
+                    <li key={nodeId}>
+                      <button
+                        type="button"
+                        className="cs-dep-item"
+                        onClick={() => onSelectNode(nodeId)}
+                      >
+                        <span className="cs-dep-name">
+                          {node?.qualified_name ?? nodeId}
+                        </span>
+                        <span className="cs-dep-rel">{node?.type ?? 'Node'}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
         ) : selectedNode ? (
           <div className="cs-inspector-sections">
             {selectedImpact && (
@@ -116,6 +219,42 @@ export function InspectorPanel({
                       ))}
                     </div>
                   </div>
+                )}
+              </section>
+            )}
+
+            {testImpactResult && (
+              <section className="cs-inspector-section">
+                <div className="cs-inspector-header-row">
+                  <h3 className="cs-section-heading">Test Intelligence</h3>
+                  {isNodeUnmappedGap ? (
+                    <span className="cs-impact-tag cs-impact-tag--changed">No Mapped Tests</span>
+                  ) : mappedTestsForNode.length > 0 ? (
+                    <span className="cs-impact-tag cs-rec-tag--direct">
+                      {mappedTestsForNode.length} Mapped
+                    </span>
+                  ) : null}
+                </div>
+                {mappedTestsForNode.length > 0 ? (
+                  <ul className="cs-dep-list">
+                    {mappedTestsForNode.slice(0, 10).map((m) => (
+                      <li key={`${m.test_id}-${m.evidence_type}`}>
+                        <button
+                          type="button"
+                          className="cs-dep-item"
+                          onClick={() => onSelectTest(m.test_id)}
+                          title={m.evidence}
+                        >
+                          <span className="cs-dep-name">{m.test_qualified_name}</span>
+                          <span className="cs-dep-rel">{m.evidence_strength}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="cs-empty-note">
+                    No static test mapping discovered for this component.
+                  </p>
                 )}
               </section>
             )}
@@ -287,6 +426,47 @@ export function InspectorPanel({
           </div>
         ) : (
           <div className="cs-inspector-sections">
+            {testImpactResult && (
+              <section className="cs-inspector-section">
+                <h3 className="cs-section-heading">Test Impact Intelligence</h3>
+                <dl className="cs-meta-list">
+                  <div className="cs-meta-row">
+                    <dt>Discovered Tests</dt>
+                    <dd>
+                      {testImpactResult.summary.total_tests} tests across{' '}
+                      {testImpactResult.summary.total_test_files} file(s) (
+                      {testImpactResult.summary.total_mappings} static mappings)
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>Recommendations</dt>
+                    <dd>
+                      {testImpactResult.summary.directly_relevant_count} directly relevant ·{' '}
+                      {testImpactResult.summary.related_count} related ·{' '}
+                      {testImpactResult.summary.potentially_relevant_count} potentially relevant
+                    </dd>
+                  </div>
+                  <div className="cs-meta-row">
+                    <dt>Testing Gaps</dt>
+                    <dd>
+                      {testImpactResult.summary.unmapped_component_count} affected component(s)
+                      without mapped tests
+                    </dd>
+                  </div>
+                </dl>
+                {testImpactResult.limitations.length > 0 && (
+                  <div className="cs-paths-block">
+                    <span className="cs-field-label">Analysis Limitations</span>
+                    <ul className="cs-warning-list">
+                      {testImpactResult.limitations.map((lim) => (
+                        <li key={lim}>{lim}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
             {impactResult && (
               <section className="cs-inspector-section">
                 <h3 className="cs-section-heading">Git Change Impact Report</h3>
@@ -303,47 +483,16 @@ export function InspectorPanel({
                     <dt>Changed Files</dt>
                     <dd>
                       {impactResult.summary.changed_python_files} Python /{' '}
-                      {impactResult.summary.total_changed_files} total (
-                      {impactResult.summary.added_files} added, {impactResult.summary.modified_files}{' '}
-                      mod, {impactResult.summary.deleted_files} del,{' '}
-                      {impactResult.summary.renamed_files} ren)
-                    </dd>
-                  </div>
-                  <div className="cs-meta-row">
-                    <dt>Changed Definitions</dt>
-                    <dd>
-                      {impactResult.summary.changed_symbols} total (
-                      {impactResult.summary.added_definitions} added,{' '}
-                      {impactResult.summary.modified_definitions} mod,{' '}
-                      {impactResult.summary.deleted_definitions} del)
+                      {impactResult.summary.total_changed_files} total
                     </dd>
                   </div>
                 </dl>
-
-                {impactResult.uncertain_cases.length > 0 && (
-                  <div className="cs-paths-block">
-                    <span className="cs-field-label">
-                      Uncertain Analysis Cases ({impactResult.uncertain_cases.length})
-                    </span>
-                    <ul className="cs-warning-list">
-                      {impactResult.uncertain_cases.slice(0, 8).map((item, idx) => (
-                        <li key={`${item.relative_path}-${item.category}-${idx}`}>
-                          <code>{item.relative_path}</code>: {item.message}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
               </section>
             )}
 
-            {graphResult ? (
+            {graphResult && (
               <section className="cs-inspector-section">
                 <h3 className="cs-section-heading">Dependency Graph</h3>
-                <p className="cs-empty-note">
-                  Select any node or edge on the canvas to inspect its source location,
-                  dependencies, and impact path.
-                </p>
                 <div className="cs-stats-grid cs-stats-grid--two">
                   <div className="cs-stat">
                     <span className="cs-stat-value">{graphResult.summary.module_count}</span>
@@ -365,7 +514,7 @@ export function InspectorPanel({
                   </div>
                 </div>
               </section>
-            ) : null}
+            )}
 
             <section className="cs-inspector-section">
               <h3 className="cs-section-heading">Repository Summary</h3>

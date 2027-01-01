@@ -26,6 +26,7 @@ function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
     incomingCount,
     outgoingCount,
     impactLevel,
+    testStatus,
   } = data;
 
   const secondaryLabel =
@@ -37,6 +38,7 @@ function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
     'cs-node',
     TYPE_CLASS_MAP[graphNode.type],
     impactLevel ? IMPACT_CLASS_MAP[impactLevel] : '',
+    testStatus === 'unmapped' ? 'cs-node--test-gap' : '',
     isSelected ? 'cs-node--selected' : '',
     isNeighbor ? 'cs-node--neighbor' : '',
     isDimmed ? 'cs-node--dimmed' : '',
@@ -49,19 +51,27 @@ function DependencyNodeComponent({ data }: NodeProps<DependencyFlowNode>) {
       <Handle type="target" position={Position.Left} className="cs-node-handle" />
       <div className="cs-node-header">
         <span className="cs-node-type">{graphNode.type}</span>
-        {impactLevel ? (
-          <span
-            className={`cs-node-impact-pill cs-node-impact-pill--${impactLevel.toLowerCase()}`}
-          >
-            {impactLevel}
-          </span>
-        ) : (
-          (incomingCount > 0 || outgoingCount > 0) && (
-            <span className="cs-node-degree" aria-label="Incoming and outgoing relationships">
-              {incomingCount}↓ {outgoingCount}↑
+        <span className="cs-node-badges">
+          {testStatus === 'mapped' && (
+            <span className="cs-node-test-dot cs-node-test-dot--mapped" title="Has mapped tests" />
+          )}
+          {testStatus === 'unmapped' && (
+            <span className="cs-node-test-dot cs-node-test-dot--gap" title="No mapped tests discovered" />
+          )}
+          {impactLevel ? (
+            <span
+              className={`cs-node-impact-pill cs-node-impact-pill--${impactLevel.toLowerCase()}`}
+            >
+              {impactLevel}
             </span>
-          )
-        )}
+          ) : (
+            (incomingCount > 0 || outgoingCount > 0) && (
+              <span className="cs-node-degree" aria-label="Incoming and outgoing relationships">
+                {incomingCount}↓ {outgoingCount}↑
+              </span>
+            )
+          )}
+        </span>
       </div>
       <div className="cs-node-label">{graphNode.name}</div>
       <div className="cs-node-sublabel">{secondaryLabel}</div>

@@ -7,16 +7,18 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 ```text
 +--------------------------------------------------+
 |             Frontend (React + Vite)              |
-|  Left: Repository Explorer (Scan, Graph, Impact) |
+|  Left: Repository Explorer (Scan, Graph, Impact, |
+|        Recommended Tests & Testing Gaps)         |
 |  Centre: Interactive Graph Canvas (React Flow)   |
-|  Right: Context & Analysis Inspector (Paths)     |
+|  Right: Context & Analysis Inspector (Paths,     |
+|         Test Evidence & Limitations)             |
 +------------------------+-------------------------+
                          | HTTP / JSON (/api/*)
                          v
 +--------------------------------------------------+
 |              Backend (FastAPI)                   |
 |  API Layer:      app/api/ (health, scan, graph,  |
-|                  impact)                         |
+|                  impact, tests_impact)           |
 |  Analysis Layer: app/analysis/                   |
 |    - scanner.py          (M2 file discovery)     |
 |    - ast_extractor.py    (M3 Python AST parsing) |
@@ -25,8 +27,10 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 |    - git_analyzer.py     (M5 safe Git diffing)   |
 |    - change_extractor.py (M5 AST change diff)    |
 |    - impact_analyzer.py  (M5 impact traversal)   |
+|    - test_discovery.py   (M6 test discovery)     |
+|    - test_mapper.py      (M6 test-code mapping)  |
+|    - test_recommender.py (M6 test intelligence)  |
 |  Configuration:  app/core/config.py              |
-|  Future Modules: regression test recommendations |
 +--------------------------------------------------+
 ```
 
@@ -58,6 +62,7 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
   - `app/api/scan.py` exposes `POST /api/repositories/scan` for repository discovery.
   - `app/api/graph.py` exposes `POST /api/repositories/graph` returning typed graph nodes, edges, summary statistics, external imports, and unresolved imports.
   - `app/api/impact.py` exposes `POST /api/repositories/impact` returning Git metadata, changed files/symbols, affected components classified as `Changed`, `Direct`, or `Indirect`, dependency paths, and uncertain cases.
+  - `app/api/tests_impact.py` exposes `POST /api/repositories/test-impact` returning discovered tests, static test-to-code mappings, deduplicated regression test recommendations, unmapped affected components, and explicit analysis limitations.
 - **Analysis pipeline (`app/analysis/`):**
   - `scanner.py` (M2): Recursively discovers Python files and packages using centralised exclusions (`ScanConfig`) and safe path validation.
   - `ast_extractor.py` (M3): Uses Python's standard-library `ast` module to extract classes (including nested classes), functions, methods, `import` / `from ... import` statements, relative import levels, and line numbers while handling syntax errors gracefully.
@@ -66,9 +71,9 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
   - `git_analyzer.py` (M5): Runs safe non-shell `git` subprocess calls with strict reference validation to compare working tree vs `HEAD` or two explicit commits/references (detecting added, modified, deleted, and renamed files and unified diff line ranges).
   - `change_extractor.py` (M5): Compares baseline and current Python ASTs structurally (accounting for line shifts) to identify added, modified, deleted, and renamed classes/functions/methods while explicitly reporting uncertain matches and parse errors.
   - `impact_analyzer.py` (M5): Reuses M2 and M3 to trace reverse dependencies from changed anchors, preventing infinite loops on cycles, preserving multiple dependency paths, and explaining why each component is potentially affected without claiming confirmed runtime defects.
-- **Planned extensions (M6+):**
-  - Regression test mapping and recommendation endpoints.
-  - Optional SQLite persistence only if caching or historical analysis is required.
+  - `test_discovery.py` (M6): Discovers pytest (`test_*.py`, `*_test.py`, `test_*` functions, `Test*` classes/methods) and `unittest.TestCase` tests with source locations and referenced identifiers.
+  - `test_mapper.py` (M6): Maps discovered tests to production modules and symbols while keeping direct symbol references, module-level imports, and filename heuristics strictly separated.
+  - `test_recommender.py` (M6): Combines M5 impact analysis with M6 test mappings to produce deduplicated `Directly relevant`, `Related`, and `Potentially relevant` recommendations, highlight unmapped affected components, and document static-analysis limitations without claiming runtime coverage percentages.
 
 ## Testing Strategy
 

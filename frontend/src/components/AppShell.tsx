@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react';
 import {
   analyzeRepositoryImpact,
+  analyzeTestImpact,
   generateDependencyGraph,
   scanRepository,
 } from '../services/api';
 import type { DependencyGraphResponse, GraphNodeType } from '../types/graph';
 import type { ImpactAnalysisResponse } from '../types/impact';
 import type { PythonFileMetadata, RepositoryScanResponse } from '../types/repository';
+import type { TestImpactResponse } from '../types/testImpact';
 import { TopBar } from './TopBar';
 import { ExplorerPanel } from './ExplorerPanel';
 import { GraphCanvas } from './GraphCanvas';
@@ -31,6 +33,11 @@ export function AppShell() {
   const [isAnalyzingImpact, setIsAnalyzingImpact] = useState(false);
   const [impactError, setImpactError] = useState<string | null>(null);
 
+  const [testImpactResult, setTestImpactResult] = useState<TestImpactResponse | null>(null);
+  const [isAnalyzingTests, setIsAnalyzingTests] = useState(false);
+  const [testImpactError, setTestImpactError] = useState<string | null>(null);
+  const [selectedTestId, setSelectedTestId] = useState<string | null>(null);
+
   const [visibleTypes, setVisibleTypes] = useState<Set<GraphNodeType>>(
     () => new Set(ALL_NODE_TYPES),
   );
@@ -44,6 +51,7 @@ export function AppShell() {
     setSearchQuery('');
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
+    setSelectedTestId(null);
     setFocusMode(false);
   }, []);
 
@@ -60,6 +68,8 @@ export function AppShell() {
     setGraphError(null);
     setImpactResult(null);
     setImpactError(null);
+    setTestImpactResult(null);
+    setTestImpactError(null);
     resetGraphViewState();
 
     try {
@@ -106,7 +116,6 @@ export function AppShell() {
     setImpactError(null);
 
     try {
-      // Ensure graph is loaded so impact highlighting can render directly on the canvas.
       const targetPath = scanResult.summary.repository_path;
       const [impact, graph] = await Promise.all([
         analyzeRepositoryImpact(targetPath, baseRef, targetRef),
@@ -118,6 +127,7 @@ export function AppShell() {
       setImpactResult(impact);
       setSelectedNodeId(null);
       setSelectedEdgeId(null);
+      setSelectedTestId(null);
       setFocusMode(false);
     } catch (err) {
       setImpactResult(null);
@@ -129,9 +139,50 @@ export function AppShell() {
     }
   };
 
+  const handleAnalyzeTestImpact = async () => {
+    if (!scanResult) {
+      return;
+    }
+
+    setIsAnalyzingTests(true);
+    setTestImpactError(null);
+
+    try {
+      const targetPath = scanResult.summary.repository_path;
+      const [testImpact, impact, graph] = await Promise.all([
+        analyzeTestImpact(targetPath, baseRef, targetRef),
+        impactResult
+          ? Promise.resolve(impactResult)
+          : analyzeRepositoryImpact(targetPath, baseRef, targetRef),
+        graphResult ? Promise.resolve(graphResult) : generateDependencyGraph(targetPath),
+      ]);
+      if (!graphResult) {
+        setGraphResult(graph);
+      }
+      if (!impactResult) {
+        setImpactResult(impact);
+      }
+      setTestImpactResult(testImpact);
+      setSelectedNodeId(null);
+      setSelectedEdgeId(null);
+      setSelectedTestId(null);
+      setFocusMode(false);
+    } catch (err) {
+      setTestImpactResult(null);
+      setTestImpactError(
+        err instanceof Error ? err.message : 'Unable to run test impact analysis.',
+      );
+    } finally {
+      setIsAnalyzingTests(false);
+    }
+  };
+
   const handleClearImpact = useCallback(() => {
     setImpactResult(null);
     setImpactError(null);
+    setTestImpactResult(null);
+    setTestImpactError(null);
+    setSelectedTestId(null);
   }, []);
 
   const handleSelectFile = useCallback(
@@ -145,6 +196,7 @@ export function AppShell() {
           if (exists) {
             setSelectedNodeId(moduleNodeId);
             setSelectedEdgeId(null);
+            setSelectedTestId(null);
           }
         }
       }
@@ -155,6 +207,7 @@ export function AppShell() {
   const handleSelectNode = useCallback((nodeId: string | null) => {
     setSelectedNodeId(nodeId);
     setSelectedEdgeId(null);
+    setSelectedTestId(null);
     if (!nodeId) {
       setFocusMode(false);
     }
@@ -164,13 +217,22 @@ export function AppShell() {
     setSelectedEdgeId(edgeId);
     if (edgeId) {
       setSelectedNodeId(null);
+      setSelectedTestId(null);
       setFocusMode(false);
+    }
+  }, []);
+
+  const handleSelectTest = useCallback((testId: string | null) => {
+    setSelectedTestId(testId);
+    if (testId) {
+      setSelectedEdgeId(null);
     }
   }, []);
 
   const handleClearSelection = useCallback(() => {
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
+    setSelectedTestId(null);
     setFocusMode(false);
   }, []);
 
@@ -229,6 +291,12 @@ export function AppShell() {
           isAnalyzingImpact={isAnalyzingImpact}
           impactError={impactError}
           impactResult={impactResult}
+          onAnalyzeTestImpact={handleAnalyzeTestImpact}
+          isAnalyzingTests={isAnalyzingTests}
+          testImpactError={testImpactError}
+          testImpactResult={testImpactResult}
+          selectedTestId={selectedTestId}
+          onSelectTest={handleSelectTest}
           selectedNodeId={selectedNodeId}
           onSelectNode={handleSelectNode}
         />
@@ -241,6 +309,7 @@ export function AppShell() {
           impactResult={impactResult}
           isAnalyzingImpact={isAnalyzingImpact}
           onClearImpact={handleClearImpact}
+          testImpactResult={testImpactResult}
           visibleTypes={visibleTypes}
           onToggleType={handleToggleType}
           searchQuery={searchQuery}
@@ -258,9 +327,12 @@ export function AppShell() {
           selectedFile={selectedFile}
           graphResult={graphResult}
           impactResult={impactResult}
+          testImpactResult={testImpactResult}
           selectedNodeId={selectedNodeId}
           selectedEdgeId={selectedEdgeId}
+          selectedTestId={selectedTestId}
           onSelectNode={handleSelectNode}
+          onSelectTest={handleSelectTest}
           onClearSelection={handleClearSelection}
         />
       </main>
