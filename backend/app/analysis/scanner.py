@@ -36,6 +36,7 @@ DEFAULT_EXCLUDED_FILE_SUFFIXES: tuple[str, ...] = (
 )
 
 DEFAULT_INCLUDED_EXTENSIONS: frozenset[str] = frozenset({".py"})
+DEFAULT_MAX_FILE_SIZE_BYTES: int = 2 * 1024 * 1024  # 2 MiB guard against oversized generated files
 
 
 class RepositoryScanError(Exception):
@@ -62,6 +63,7 @@ class ScanConfig:
     excluded_dir_suffixes: tuple[str, ...] = DEFAULT_EXCLUDED_DIR_SUFFIXES
     excluded_file_suffixes: tuple[str, ...] = DEFAULT_EXCLUDED_FILE_SUFFIXES
     included_extensions: frozenset[str] = DEFAULT_INCLUDED_EXTENSIONS
+    max_file_size_bytes: int = DEFAULT_MAX_FILE_SIZE_BYTES
 
     def with_extra_excluded_dirs(self, extra_dirs: list[str] | tuple[str, ...]) -> ScanConfig:
         cleaned = {entry.strip() for entry in extra_dirs if entry and entry.strip()}
@@ -72,6 +74,7 @@ class ScanConfig:
             excluded_dir_suffixes=self.excluded_dir_suffixes,
             excluded_file_suffixes=self.excluded_file_suffixes,
             included_extensions=self.included_extensions,
+            max_file_size_bytes=self.max_file_size_bytes,
         )
 
     def is_dir_excluded(self, dir_name: str) -> bool:
@@ -275,6 +278,12 @@ def scan_repository(
     ):
         try:
             size_bytes = file_path.stat().st_size
+            if size_bytes > active_config.max_file_size_bytes:
+                warnings.append(
+                    f"Skipped oversized file ({size_bytes} bytes > "
+                    f"{active_config.max_file_size_bytes} byte limit): {rel_file_path.as_posix()}"
+                )
+                continue
             line_count = _count_lines(file_path)
         except OSError:
             warnings.append(f"Skipped unreadable file: {rel_file_path.as_posix()}")

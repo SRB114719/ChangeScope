@@ -105,16 +105,16 @@ def _classify_recommendation(
     mapping: TestCodeMapping,
     component: AffectedComponent,
 ) -> RecommendationCategory:
-    """Assign a transparent static recommendation category from evidence strength and impact level."""
+    """Assign a transparent static recommendation category from evidence type and impact level."""
     if mapping.evidence_strength == "heuristic":
         return "Potentially relevant"
 
-    if mapping.evidence_strength == "direct":
+    if mapping.evidence_type == "symbol_reference":
         if component.impact_level in {"Changed", "Direct"}:
             return "Directly relevant"
         return "Related"
 
-    # mapping.evidence_strength == "module"
+    # Module-level import linkage: never overstate as direct symbol-level validation.
     if component.impact_level in {"Changed", "Direct"}:
         return "Related"
     return "Potentially relevant"
@@ -130,14 +130,16 @@ def analyze_test_impact(
     Combine M2 scanning, M3 dependency graph, M5 Git change impact, and M6 test discovery/mapping
     to recommend targeted regression tests and highlight potential testing gaps.
     """
+    scan_result = scan_repository(raw_path, config=config)
+    graph_result = build_dependency_graph_from_scan(scan_result)
     impact_result = analyze_repository_impact(
         raw_path,
         base_ref=base_ref,
         target_ref=target_ref,
         config=config,
+        scan_result=scan_result,
+        graph_result=graph_result,
     )
-    scan_result = scan_repository(raw_path, config=config)
-    graph_result = build_dependency_graph_from_scan(scan_result)
 
     discovery = discover_tests(scan_result)
     mapping_result = map_tests_to_code(scan_result, graph_result, discovery)

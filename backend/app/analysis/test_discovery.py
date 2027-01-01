@@ -99,6 +99,18 @@ def _is_unittest_testcase_subclass(class_node: ast.ClassDef) -> bool:
     return False
 
 
+def _has_init_or_dataclass(class_node: ast.ClassDef) -> bool:
+    """Return True if a class defines __init__ or uses @dataclass (ignored by pytest)."""
+    for decorator in class_node.decorator_list:
+        chain = _extract_attr_chain(decorator.func if isinstance(decorator, ast.Call) else decorator)
+        if chain and chain.split(".")[-1] == "dataclass":
+            return True
+    return any(
+        isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"
+        for child in class_node.body
+    )
+
+
 def make_test_id(module_name: str, qualified_name: str) -> str:
     return f"test:{module_name}.{qualified_name}"
 
@@ -172,7 +184,11 @@ def discover_tests(scan_result: RepositoryScanResult) -> TestDiscoveryResult:
                     )
             elif isinstance(stmt, ast.ClassDef):
                 is_unittest = _is_unittest_testcase_subclass(stmt)
-                is_pytest_class = matches_filename and stmt.name.startswith("Test")
+                is_pytest_class = (
+                    matches_filename
+                    and stmt.name.startswith("Test")
+                    and not _has_init_or_dataclass(stmt)
+                )
                 if not (is_unittest or is_pytest_class):
                     continue
 
@@ -207,7 +223,7 @@ def discover_tests(scan_result: RepositoryScanResult) -> TestDiscoveryResult:
                         )
                     )
 
-        if matches_filename or has_unittest_class:
+        if has_unittest_class or (matches_filename and len(file_tests) > 0):
             file_tests.sort(key=lambda item: (item.line_number, item.qualified_name))
             test_files.append(
                 DiscoveredTestFile(

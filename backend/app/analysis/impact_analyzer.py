@@ -23,7 +23,7 @@ from app.analysis.graph_builder import (
     make_method_id,
     make_module_id,
 )
-from app.analysis.scanner import ScanConfig, scan_repository
+from app.analysis.scanner import RepositoryScanResult, ScanConfig, scan_repository
 
 ImpactLevel = Literal["Changed", "Direct", "Indirect"]
 
@@ -225,19 +225,25 @@ def analyze_repository_impact(
     base_ref: str | None = None,
     target_ref: str | None = None,
     config: ScanConfig | None = None,
+    scan_result: RepositoryScanResult | None = None,
+    graph_result: DependencyGraphResult | None = None,
 ) -> ImpactAnalysisResult:
     """Run Git diff extraction, AST change analysis, and M3 dependency impact traversal."""
     git_diff = extract_git_diff(raw_path, base_ref=base_ref, target_ref=target_ref)
-    scan_result = scan_repository(raw_path, config=config)
-    graph_result: DependencyGraphResult = build_dependency_graph_from_scan(scan_result)
+    active_scan = scan_result if scan_result is not None else scan_repository(raw_path, config=config)
+    active_graph: DependencyGraphResult = (
+        graph_result
+        if graph_result is not None
+        else build_dependency_graph_from_scan(active_scan)
+    )
 
     file_to_module: dict[str, str] = {
-        file_meta.relative_path: file_meta.module_name for file_meta in scan_result.files
+        file_meta.relative_path: file_meta.module_name for file_meta in active_scan.files
     }
-    nodes_by_id: dict[str, GraphNode] = {node.id: node for node in graph_result.nodes}
+    nodes_by_id: dict[str, GraphNode] = {node.id: node for node in active_graph.nodes}
 
     warnings = list(git_diff.warnings)
-    for w in graph_result.summary.warnings:
+    for w in active_graph.summary.warnings:
         if w not in warnings:
             warnings.append(w)
 
@@ -280,7 +286,7 @@ def analyze_repository_impact(
                 referencing_modules = sorted(
                     {
                         u.source_module
-                        for u in graph_result.unresolved_imports
+                        for u in active_graph.unresolved_imports
                         if u.target == module_name
                         or u.target.startswith(f"{module_name}.")
                         or u.target.endswith(f".{module_name.split('.')[-1]}")
@@ -331,7 +337,7 @@ def analyze_repository_impact(
     reverse_import_adj: dict[str, list[tuple[str, GraphEdge]]] = {}
     member_adj: dict[str, list[tuple[str, GraphEdge]]] = {}
 
-    for edge in graph_result.edges:
+    for edge in active_graph.edges:
         if edge.relationship == "IMPORTS":
             reverse_import_adj.setdefault(edge.target, []).append((edge.source, edge))
         elif edge.relationship in {"DEFINES", "CONTAINS"}:
@@ -455,8 +461,8 @@ def analyze_repository_impact(
 
     changed_python_files = [f for f in changed_file_analyses if f.is_python]
     summary = ImpactSummary(
-        repository_path=scan_result.summary.repository_path,
-        repository_name=scan_result.summary.repository_name,
+        repository_path=active_scan.summary.repository_path,
+        repository_name=active_scan.summary.repository_name,
         total_changed_files=len(changed_file_analyses),
         changed_python_files=len(changed_python_files),
         added_files=sum(1 for f in changed_file_analyses if f.change_type == "added"),

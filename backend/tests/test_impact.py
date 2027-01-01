@@ -258,6 +258,12 @@ def test_invalid_git_repo_and_invalid_references(tmp_path: Path) -> None:
     with pytest.raises(InvalidGitReferenceError):
         analyze_repository_impact(str(repo), base_ref="--exec=whoami")
 
+    # Standard relative commit syntax like HEAD~1 must be accepted safely
+    _write(repo / "main.py", "x = 2\n")
+    _commit_all(repo, "second")
+    rel_result = analyze_repository_impact(str(repo), base_ref="HEAD~1", target_ref="HEAD")
+    assert rel_result.summary.modified_files == 1
+
 
 def test_impact_api_endpoint_response_structure_and_errors(tmp_path: Path) -> None:
     _init_git_repo(tmp_path)

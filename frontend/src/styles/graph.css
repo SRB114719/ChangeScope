@@ -68,7 +68,12 @@
 }
 
 .cs-node--dimmed {
-  opacity: 0.24;
+  opacity: 0.42;
+}
+
+.cs-node--dimmed.cs-node--impact-changed,
+.cs-node--dimmed.cs-node--impact-direct {
+  opacity: 0.78;
 }
 
 .cs-node-header {

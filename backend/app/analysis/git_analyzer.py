@@ -11,7 +11,10 @@ from app.analysis.scanner import (
 )
 
 _HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-_UNSAFE_REF_RE = re.compile(r"[\s\x00-\x1f\x7f~^:?*\[\\]|\.\.")
+# Reject whitespace, control chars, glob/shell metacharacters, range syntax (..), and reflog (@{),
+# while safely permitting standard Git revision syntax such as HEAD~1, HEAD^, tags, and branch names.
+_UNSAFE_REF_RE = re.compile(r"[\s\x00-\x1f\x7f:?*\[\\]|\.\.|@\{")
+_GIT_SUBPROCESS_TIMEOUT_SECONDS = 30
 
 
 class GitAnalysisError(Exception):
@@ -83,7 +86,12 @@ def _run_git(repo_root: Path, args: list[str]) -> subprocess.CompletedProcess[st
             errors="replace",
             shell=False,
             check=False,
+            timeout=_GIT_SUBPROCESS_TIMEOUT_SECONDS,
         )
+    except subprocess.TimeoutExpired as exc:
+        raise GitAnalysisError(
+            f"Git command timed out after {_GIT_SUBPROCESS_TIMEOUT_SECONDS}s."
+        ) from exc
     except FileNotFoundError as exc:
         raise GitAnalysisError("Git executable was not found on PATH.") from exc
     except OSError as exc:

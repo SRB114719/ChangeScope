@@ -231,7 +231,11 @@ export function ExplorerPanel({
                   </div>
 
                   {impactResult.affected_components.length === 0 ? (
-                    <p className="cs-empty-note">No changed or affected Python components found.</p>
+                    <p className="cs-empty-note">
+                      {impactResult.summary.total_changed_files === 0
+                        ? 'No Git differences detected between baseline and target.'
+                        : 'No changed or affected Python components found.'}
+                    </p>
                   ) : (
                     <ul className="cs-impact-list" aria-label="Affected components">
                       {impactResult.affected_components.slice(0, 20).map((comp) => (

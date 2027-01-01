@@ -64,6 +64,16 @@ def test_discovery_pytest_and_unittest_conventions_and_parse_errors(tmp_path: Pa
         tmp_path / "tests" / "test_broken.py",
         "def test_bad(:\n    pass\n",
     )
+    # Non-test module whose name begins with test_ containing a dataclass (must NOT be collected)
+    _write(
+        tmp_path / "app" / "test_helpers.py",
+        (
+            "from dataclasses import dataclass\n\n"
+            "@dataclass\n"
+            "class TestConfig:\n"
+            "    value: int = 1\n"
+        ),
+    )
 
     scan = scan_repository(str(tmp_path))
     discovery = discover_tests(scan)

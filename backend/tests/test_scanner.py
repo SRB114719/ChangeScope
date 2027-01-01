@@ -211,3 +211,14 @@ def test_scan_endpoint_success_and_error_responses(tmp_path: Path) -> None:
     )
     assert missing_resp.status_code == 404
     assert "detail" in missing_resp.json()
+
+
+def test_scan_skips_oversized_files_with_warning(tmp_path: Path) -> None:
+    _write(tmp_path / "small.py", "x = 1\n")
+    _write(tmp_path / "huge.py", "a = 1\n" * 200)
+
+    config = ScanConfig(max_file_size_bytes=128)
+    result = scan_repository(str(tmp_path), config=config)
+
+    assert [f.relative_path for f in result.files] == ["small.py"]
+    assert any("huge.py" in w and "oversized" in w for w in result.summary.warnings)

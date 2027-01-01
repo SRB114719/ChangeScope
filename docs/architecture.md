@@ -77,5 +77,31 @@ ChangeScope is structured as a simple, two-tier monorepo consisting of an intera
 
 ## Testing Strategy
 
-- **Backend:** Pytest with FastAPI's `TestClient` (`backend/tests/`).
-- **Frontend:** TypeScript strict type checking (`npm run typecheck`) and Vite production builds (`npm run build`), with dedicated component/unit test tooling to be introduced as interactive features grow.
+- **Backend:** Pytest with FastAPI's `TestClient` (`backend/tests/`), configured via `backend/pytest.ini` (`testpaths = tests`). All tests run against temporary generated repositories and local Git fixtures with zero external network dependencies.
+- **Frontend:** TypeScript strict type checking (`npm run typecheck`) and Vite production builds (`npm run build`).
+
+## Security & Reliability Boundaries
+
+- **No arbitrary code execution:** ChangeScope never imports or executes code from the scanned repository; all analysis uses Python's `ast` module and read-only file/Git inspection.
+- **Safe path & symlink handling:** Repository roots are validated and resolved before traversal. Directory walks disable symlink following (`followlinks=False`) and skip any file resolving outside the supplied root.
+- **Bounded resource usage:** Files larger than `2 MiB` (`ScanConfig.max_file_size_bytes`) are skipped with a warning; Git subprocess calls execute with `shell=False` and a 30-second timeout; reverse dependency traversal bounds path depth (`12`) and paths stored per node (`5`) to remain deterministic even on cyclic graphs.
+- **Strict Git reference validation:** References starting with `-` or containing whitespace, control characters, glob characters, range operators (`..`), or reflog syntax (`@{`) are rejected before passing to `git rev-parse --verify --end-of-options`, while valid revision expressions such as `HEAD~1`, `HEAD^`, tags, branch names, and SHAs are supported safely.
+
+## Scalability & Observed Benchmarks
+
+Measured locally on Windows 11 (Python 3.13, FastAPI backend) using generated multi-module repositories with chained imports, classes, methods, functions, and pytest files (warm OS file cache for graph/impact/test-impact):
+
+| Repository Scale | Python Files | Graph Nodes | Graph Edges | Graph Build | Impact Analysis | Test Impact |
+| --- | --- | --- | --- | --- | --- | --- |
+| Small | 21 | 61 | 72 | ~29 ms | ~560 ms | ~443 ms |
+| Medium | 87 | 323 | 420 | ~69 ms | ~463 ms | ~470 ms |
+| Large | 261 | 1,021 | 1,352 | ~195 ms | ~677 ms | ~662 ms |
+
+*Note: Impact and test-impact latency is dominated by Windows `git` subprocess startup overhead rather than Python AST or NetworkX graph traversal. Cold-disk antivirus scanning on freshly written files can increase initial scan time. For repositories with thousands of nodes, filtering by node type (`Module` only) and using Focus mode keeps the React Flow viewport responsive.*
+
+## Known Static-Analysis Limitations
+
+- Static AST import analysis cannot trace dynamic imports (`importlib.import_module`), reflection, monkeypatching, or runtime dependency injection (such as complex pytest fixtures defined in `conftest.py`).
+- Static dependency impact identifies **potentially affected** components — it does not prove runtime defects or guarantee behavioural breakage.
+- Static test mapping does not execute tests or measure code coverage percentages.
+- Only Python repositories are currently analysed.
