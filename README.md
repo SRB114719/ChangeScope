@@ -4,7 +4,7 @@ ChangeScope is a browser-based developer intelligence platform that analyses sof
 
 ## Project Status
 
-**Milestone 1 (M1): Initial Project Setup** — Clean monorepo scaffold with an independently runnable React + TypeScript + Vite frontend shell (including React Flow and dark design tokens) and a FastAPI backend with a health endpoint. Repository scanning, AST analysis, dependency graphing, and impact recommendations are scheduled for subsequent milestones.
+**Milestone 2 (M2): Repository Scanner** — Includes the M1 monorepo scaffold plus a recursive Python repository scanner (`backend/app/analysis/scanner.py`), `POST /api/repositories/scan` API endpoint, Pytest coverage, and a minimal frontend scanner interface in the Repository Explorer and Context & Analysis panels. Dependency graph generation (M3), AST import analysis, and change-impact recommendations are scheduled for subsequent milestones.
 
 ## Repository Structure
 
@@ -47,6 +47,17 @@ Verify the health endpoint:
 
 ```text
 GET http://127.0.0.1:8000/api/health
+```
+
+Scan a local Python repository:
+
+```text
+POST http://127.0.0.1:8000/api/repositories/scan
+Content-Type: application/json
+
+{
+  "path": "C:\\path\\to\\your\\python-repo"
+}
 ```
 
 Run backend tests:
